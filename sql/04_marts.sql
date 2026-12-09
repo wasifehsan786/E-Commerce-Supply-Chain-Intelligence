@@ -9,8 +9,8 @@ WITH items AS (
     SELECT
         i.order_id,
         count(*)                                   AS items,
-        sum(i.price)                               AS product_value,
-        sum(i.freight_value)                       AS freight_value,
+        CAST(sum(i.price) AS DOUBLE)               AS product_value,
+        CAST(sum(i.freight_value) AS DOUBLE)       AS freight_value,
         bool_or(i.is_seller_handoff_late)          AS seller_handoff_late,
         arg_max(p.category, i.price)               AS main_category,
         arg_max(s.seller_id, i.price)              AS main_seller_id,
@@ -29,7 +29,7 @@ payments AS (
     SELECT order_id,
            arg_max(payment_type, payment_value) AS payment_type,
            max(payment_installments)            AS installments,
-           sum(payment_value)                   AS payment_value
+           CAST(sum(payment_value) AS DOUBLE)   AS payment_value
     FROM fact_payment GROUP BY 1
 )
 SELECT
@@ -96,8 +96,14 @@ FROM mart_orders m
 GROUP BY 1 ORDER BY 1;
 
 CREATE OR REPLACE TABLE mart_state AS
+WITH centre AS (
+    SELECT state, median(latitude) AS latitude, median(longitude) AS longitude
+    FROM dim_geography GROUP BY 1
+)
 SELECT
     customer_state                                   AS state,
+    any_value(c.latitude)                            AS latitude,
+    any_value(c.longitude)                           AS longitude,
     count(*)                                         AS delivered_orders,
     avg(is_late::INT)                                AS late_rate,
     median(delivery_days)                            AS median_delivery_days,
@@ -105,7 +111,8 @@ SELECT
     sum(freight_value) / sum(product_value)          AS freight_share,
     avg(freight_value)                               AS avg_freight,
     avg(review_score)                                AS avg_review
-FROM delivered
+FROM delivered d
+LEFT JOIN centre c ON c.state = d.customer_state
 GROUP BY 1 ORDER BY late_rate DESC;
 
 -- How review scores change with days early (negative) or late (positive) against the promised date.
