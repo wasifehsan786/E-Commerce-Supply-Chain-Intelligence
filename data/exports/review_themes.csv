@@ -1,0 +1,6 @@
+theme,Late,On time,negative_reviews_late,negative_reviews_on_time
+Not received yet,0.5162,0.1327,2753,6490
+Late or slow,0.2710,0.0920,2753,6490
+Wrong or different item,0.0160,0.1131,2753,6490
+Missing items,0.0381,0.1351,2753,6490
+Damaged or defective,0.0087,0.0969,2753,6490

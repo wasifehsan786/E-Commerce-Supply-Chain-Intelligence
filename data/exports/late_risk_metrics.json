@@ -1,0 +1,55 @@
+{
+  "train_orders": 43426,
+  "test_orders": 52777,
+  "split": "2018-01-01",
+  "at_purchase": {
+    "auc": 0.6649401663757876,
+    "average_precision": 0.13486149344352572,
+    "base_rate": 0.07726850711484169,
+    "top10_share_of_late_caught": 0.20034330554193233,
+    "top10_precision": 0.15482281599393594,
+    "top10_lift": 2.003433055419323
+  },
+  "at_handoff": {
+    "auc": 0.7570637169941676,
+    "average_precision": 0.32178977213011667,
+    "base_rate": 0.07726850711484169,
+    "top10_share_of_late_caught": 0.3675821481118195,
+    "top10_precision": 0.28406291453477356,
+    "top10_lift": 3.6758214811181946
+  },
+  "drivers": [
+    {
+      "feature": "Slack vs usual route time at handoff",
+      "auc_drop": 0.0958
+    },
+    {
+      "feature": "Customer state",
+      "auc_drop": 0.0434
+    },
+    {
+      "feature": "Purchase month",
+      "auc_drop": 0.0387
+    },
+    {
+      "feature": "Distance (km)",
+      "auc_drop": 0.0151
+    },
+    {
+      "feature": "Days the seller took to ship",
+      "auc_drop": 0.0067
+    },
+    {
+      "feature": "Usual delivery days on the route",
+      "auc_drop": 0.006
+    },
+    {
+      "feature": "Category",
+      "auc_drop": 0.0035
+    },
+    {
+      "feature": "Promise minus usual route time",
+      "auc_drop": 0.0032
+    }
+  ]
+}

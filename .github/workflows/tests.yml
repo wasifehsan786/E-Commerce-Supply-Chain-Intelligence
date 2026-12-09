@@ -18,3 +18,11 @@ jobs:
       - name: Build the warehouse and run every dbt test
         working-directory: dbt
         run: dbt build --profiles-dir .
+      - name: Unit tests (feature leakage, review themes)
+        run: pytest -q
+      - name: Re-run the model, simulation and exports
+        run: |
+          python -m analysis.late_risk
+          python -m analysis.promise
+          python -m analysis.review_themes
+          python -m analysis.export_tableau

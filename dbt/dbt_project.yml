@@ -18,7 +18,7 @@ vars:
 models:
   ecommerce_delivery:
     staging:
-      +materialized: view
+      +materialized: table   # tables, so the warehouse works without the raw files once built
       +schema: staging
     intermediate:
       +materialized: view

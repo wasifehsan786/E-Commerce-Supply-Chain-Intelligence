@@ -1,0 +1,3 @@
+period,orders,current_promise_days,model_promise_days,current_late_rate,model_late_rate
+Apr-Aug 2018 (normal),32150.0000,22.4845,22.4655,0.0442,0.0280
+Jan-Mar 2018 (disrupted),20627.0000,24.9244,24.7076,0.1288,0.1233

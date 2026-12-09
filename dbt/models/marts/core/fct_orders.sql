@@ -33,6 +33,10 @@ select
     i.weight_g,
     i.volume_cm3,
     {{ haversine_km('cz.latitude', 'cz.longitude', 'sz.latitude', 'sz.longitude') }} as distance_km,
+    cz.latitude                                                   as customer_lat,
+    cz.longitude                                                  as customer_lng,
+    sz.latitude                                                   as seller_lat,
+    sz.longitude                                                  as seller_lng,
     c.state = i.seller_state                                      as same_state,
     o.carrier_at < o.purchased_at                                 as flag_carrier_before_purchase,
     o.delivered_at < o.carrier_at                                 as flag_delivery_before_carrier

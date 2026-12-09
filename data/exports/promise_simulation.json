@@ -1,0 +1,26 @@
+{
+  "quantile": 0.95,
+  "overall": {
+    "orders": 52777.0,
+    "current_promise_days": 23.438126456600415,
+    "model_promise_days": 23.34179661595013,
+    "current_late_rate": 0.07726850711484169,
+    "model_late_rate": 0.0652556985050306
+  },
+  "by_period": {
+    "Apr-Aug 2018 (normal)": {
+      "orders": 32150.0,
+      "current_promise_days": 22.484541213063764,
+      "model_promise_days": 22.465505443234836,
+      "current_late_rate": 0.04419906687402799,
+      "model_late_rate": 0.027993779160186624
+    },
+    "Jan-Mar 2018 (disrupted)": {
+      "orders": 20627.0,
+      "current_promise_days": 24.924419450235128,
+      "model_promise_days": 24.70761623115334,
+      "current_late_rate": 0.12881175158772482,
+      "model_late_rate": 0.1233334949338246
+    }
+  }
+}
