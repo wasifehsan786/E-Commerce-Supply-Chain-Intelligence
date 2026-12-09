@@ -36,12 +36,24 @@ CAPTIONS = {"customer_state": "Customer state", "customer_region": "Region", "di
             "delay_band": "Days against promise", "category": "Category", "late_cause": "Late cause",
             "seller": "Seller", "purchase_date": "Purchase date"}
 
+FLAGS = {  # string calculations used for colour: name -> (caption, formula, {value: colour})
+    "Flag_Delay": ("Delivery timing", "IF [delay_order] > 4 THEN 'Late' ELSE 'On time or early' END",
+                   {"Late": "#E8A33D", "On time or early": "#1B2A41"}),
+    "Flag_Route": ("Route length", "IF [distance_order] >= 4 THEN 'Over 1,000 km' ELSE 'Under 1,000 km' END",
+                   {"Over 1,000 km": "#E8A33D", "Under 1,000 km": "#1B2A41"}),
+    "Flag_Seller": ("Seller status", "IF SUM([is_late]) / COUNT([order_id]) >= 0.136 THEN 'Late at least twice the usual rate' ELSE 'Other sellers' END",
+                    {"Late at least twice the usual rate": "#E8A33D", "Other sellers": "#B8C2D1"}),
+    "Flag_State": ("State late rate", "IF SUM([is_late]) / COUNT([order_id]) >= 0.10 THEN '10% or more late' ELSEIF SUM([is_late]) / COUNT([order_id]) >= 0.07 THEN '7-10% late' ELSE 'Under 7% late' END",
+                   {"10% or more late": "#E8A33D", "7-10% late": "#8A97AB", "Under 7% late": "#1B2A41"}),
+}
+AGG_FLAGS = {"Flag_Seller", "Flag_State"}
+
 CALCS = {  # internal name: (caption, formula, format)
     "Calc_Orders": ("Orders", "COUNT([order_id])", "n#,##0"),
     "Calc_LateRate": ("Late rate", "SUM([is_late]) / COUNT([order_id])", "p0.0%"),
     "Calc_ReviewLate": ("Review when late", "AVG(IF [is_late] = 1 THEN [review_score] END)", "n0.0"),
     "Calc_ReviewOnTime": ("Review when on time", "AVG(IF [is_late] = 0 THEN [review_score] END)", "n0.0"),
-    "Calc_AvgReview": ("Average review", "AVG([review_score])", "n0.00"),
+    "Calc_AvgReview": ("Average review", "AVG([review_score])", "n0.0"),
     "Calc_FreightShare": ("Freight share", "SUM([freight_value]) / SUM([product_value])", "p0.0%"),
     "Calc_ShippedLate": ("Shipped after limit", "SUM([seller_shipped_late]) / COUNT([order_id])", "p0%"),
     "Calc_SellerOrders": ("Seller orders", "{ FIXED [seller] : COUNT([order_id]) }", "n#,##0"),
@@ -72,7 +84,22 @@ def column_defs():
             dt = "integer"
         out.append(f"<column caption={quoteattr(cap)} datatype='{dt}' default-format={quoteattr(fmt)} name='[{name}]' role='{role}' type='{typ}'>"
                    f"<calculation class='tableau' formula={quoteattr(formula)} /></column>")
+    for name, (cap, formula, _) in FLAGS.items():
+        out.append(f"<column caption={quoteattr(cap)} datatype='string' name='[{name}]' role='dimension' type='nominal'>"
+                   f"<calculation class='tableau' formula={quoteattr(formula)} /></column>")
     return "\n        ".join(out)
+
+
+def flag_ref(name):
+    return f"{'usr' if name in AGG_FLAGS else 'none'}:{name}:nk"
+
+
+def palettes():
+    rules = []
+    for name, (_, _, colours) in FLAGS.items():
+        maps = "".join(f"<map to='{c}'><bucket>&quot;{escape(v)}&quot;</bucket></map>" for v, c in colours.items())
+        rules.append(f"<encoding attr='color' field='[{flag_ref(name)}]' type='palette'>{maps}</encoding>")
+    return "<style><style-rule element='mark'>" + "".join(rules) + "</style-rule></style>"
 
 
 def datasource():
@@ -100,11 +127,17 @@ def datasource():
           <relation name='Extract' table='[Extract].[Extract]' type='table' />
         </connection>
       </extract>
+      {palettes()}
     </datasource>"""
 
 
-def deps(fields, calcs, extra_instances=""):
+def deps(fields, calcs, extra_instances="", flags=()):
     lines = []
+    for f in flags:
+        cap, formula, _ = FLAGS[f]
+        lines.append(f"<column caption={quoteattr(cap)} datatype='string' name='[{f}]' role='dimension' type='nominal'>"
+                     f"<calculation class='tableau' formula={quoteattr(formula)} /></column>")
+        lines.append(f"<column-instance column='[{f}]' derivation='{'User' if f in AGG_FLAGS else 'None'}' name='[{flag_ref(f)}]' pivot='key' type='nominal' />")
     for name, dt, role, typ in COLUMNS:
         if name in fields:
             cap = f" caption={quoteattr(CAPTIONS[name])}" if name in CAPTIONS else ""
@@ -124,7 +157,7 @@ def deps(fields, calcs, extra_instances=""):
     return f"<datasource-dependencies datasource='{DS}'>\n            " + "\n            ".join(lines) + extra_instances + "\n          </datasource-dependencies>"
 
 
-def worksheet(name, title, fields, calcs, rows, cols, mark, encodings="", extra_view="", style="", extra_instances=""):
+def worksheet(name, title, fields, calcs, rows, cols, mark, encodings="", extra_view="", style="", extra_instances="", flags=()):
     t = f"<layout-options><title><formatted-text><run bold='true' fontcolor='{INK}' fontsize='12'>{escape(title)}</run></formatted-text></title></layout-options>" if title else ""
     return f"""
     <worksheet name={quoteattr(name)}>
@@ -134,13 +167,15 @@ def worksheet(name, title, fields, calcs, rows, cols, mark, encodings="", extra_
           <datasources>
             <datasource caption='Delivered orders' name='{DS}' />
           </datasources>
-          {deps(fields, calcs, extra_instances)}
+          {deps(fields, calcs, extra_instances, flags)}
           {extra_view}
           <aggregation value='true' />
         </view>
         <style>
           <style-rule element='worksheet'>
             <format attr='font-family' value='Tableau Book' />
+            <format attr='display-field-labels' scope='rows' value='false' />
+            <format attr='display-field-labels' scope='cols' value='false' />
           </style-rule>
           <style-rule element='axis'>
             <format attr='color' value='{MUTED}' />
@@ -197,14 +232,18 @@ SHEETS.append(kpi("KPI Review when late", "Calc_ReviewLate"))
 SHEETS.append(kpi("KPI Freight share", "Calc_FreightShare"))
 
 SHEETS.append(worksheet(
-    "Late by distance", "Late rate rises with distance", ["distance_band"], ["Calc_LateRate"],
-    col(ci_agg("Calc_LateRate")), col(ci_dim("distance_band")), "Bar",
-    extra_view=manual_sort("distance_band", DIST)))
+    "Late by distance", "Late rate rises with distance", ["distance_band", "distance_order"], ["Calc_LateRate"],
+    col(ci_dim("distance_band")), col(ci_agg("Calc_LateRate")), "Bar",
+    encodings=f"<color column='{col(flag_ref('Flag_Route'))}' />",
+    extra_view=(f"<filter class='quantitative' column='{col(ci_dim('distance_order', 'ok'))}' included-values='in-range'><min>1</min><max>5</max></filter>"
+                + manual_sort("distance_band", DIST)),
+    flags=("Flag_Route",)))
 
 SHEETS.append(worksheet(
     "Reviews by delay", "Reviews collapse after the promised date", ["delay_band"], ["Calc_AvgReview"],
-    col(ci_agg("Calc_AvgReview")), col(ci_dim("delay_band")), "Bar",
-    extra_view=manual_sort("delay_band", DELAY)))
+    col(ci_dim("delay_band")), col(ci_agg("Calc_AvgReview")), "Bar",
+    encodings=f"<color column='{col(flag_ref('Flag_Delay'))}' />",
+    extra_view=manual_sort("delay_band", DELAY), flags=("Flag_Delay",)))
 
 GEO = ("\n            <column datatype='real' name='[customer_lat]' role='measure' semantic-role='[Geographical].[Latitude]' type='quantitative' />"
        "\n            <column datatype='real' name='[customer_lng]' role='measure' semantic-role='[Geographical].[Longitude]' type='quantitative' />"
@@ -215,23 +254,27 @@ SHEETS.append(worksheet(
     ["Calc_LateRate", "Calc_Orders"],
     col("avg:customer_lat:qk"), col("avg:customer_lng:qk"), "Circle",
     encodings=(f"<lod column='{col(ci_dim('customer_state'))}' />"
-               f"<color column='{col(ci_agg('Calc_LateRate'))}' />"
-               f"<size column='{col(ci_agg('Calc_Orders'))}' />"),
-    extra_instances=GEO))
+               f"<color column='{col(flag_ref('Flag_State'))}' />"
+               f"<size column='{col(ci_agg('Calc_Orders'))}' />"
+               f"<tooltip column='{col(ci_agg('Calc_LateRate'))}' />"),
+    extra_instances=GEO, flags=("Flag_State",)))
 
+MONTH = "\n            <column-instance column='[purchase_date]' derivation='Month-Trunc' name='[tmn:purchase_date:qk]' pivot='key' type='quantitative' />"
 SHEETS.append(worksheet(
-    "Monthly late rate", "Late rate by purchase month", ["purchase_month"], ["Calc_LateRate"],
-    col(ci_agg("Calc_LateRate")), col(ci_dim("purchase_month", "ok")), "Line"))
+    "Monthly late rate", "Late rate by purchase month", ["purchase_date"], ["Calc_LateRate"],
+    col(ci_agg("Calc_LateRate")), col("tmn:purchase_date:qk"), "Line", extra_instances=MONTH))
 
 SHEETS.append(worksheet(
     "Sellers", "Sellers with 30+ orders: shipping late vs arriving late", ["seller"],
     ["Calc_ShippedLate", "Calc_LateRate", "Calc_Orders", "Calc_SellerOrders"],
     col(ci_agg("Calc_LateRate")), col(ci_agg("Calc_ShippedLate")), "Circle",
     encodings=(f"<lod column='{col(ci_dim('seller'))}' />"
+               f"<color column='{col(flag_ref('Flag_Seller'))}' />"
                f"<size column='{col(ci_agg('Calc_Orders'))}' />"),
     extra_view=(f"<filter class='quantitative' column='{col('sum:Calc_SellerOrders:qk')}' included-values='in-range'>"
                 f"<min>30</min></filter>"),
-    extra_instances=f"\n            <column-instance column='[Calc_SellerOrders]' derivation='Sum' name='[sum:Calc_SellerOrders:qk]' pivot='key' type='quantitative' />"))
+    extra_instances=f"\n            <column-instance column='[Calc_SellerOrders]' derivation='Sum' name='[sum:Calc_SellerOrders:qk]' pivot='key' type='quantitative' />",
+    flags=("Flag_Seller",)))
 
 
 def zone(zid, name, x, y, w, h):
