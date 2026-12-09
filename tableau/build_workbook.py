@@ -94,7 +94,6 @@ def datasource():
       </connection>
       <aliases enabled='yes' />
         {column_defs()}
-      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
     </datasource>"""
 
 
@@ -161,13 +160,12 @@ def worksheet(name, title, fields, calcs, rows, cols, mark, encodings="", extra_
         <rows>{rows}</rows>
         <cols>{cols}</cols>
       </table>
-      <simple-id uuid='{{{uuid_for(name)}}}' />
     </worksheet>"""
 
 
 def manual_sort(field, values):
     buckets = "".join(f"<bucket>&quot;{escape(v)}&quot;</bucket>" for v in values)
-    return f"<manual-sort column='{col(ci_dim(field))}' direction='ASC'><dictionary>{buckets}</dictionary></manual-sort>"
+    return f"<sort class='manual' column='{col(ci_dim(field))}' direction='ASC'><dictionary>{buckets}</dictionary></sort>"
 
 
 DIST = ["0-100 km", "100-500 km", "500-1,000 km", "1,000-2,000 km", "2,000+ km"]
@@ -260,7 +258,7 @@ def dashboard():
     sheets = "".join(f"<datasource caption='Delivered orders' name='{DS}' />" for _ in [0])
     return f"""
   <dashboards>
-    <dashboard enable-sort-zone-taborder='true' name='Delivery Performance'>
+    <dashboard name='Delivery Performance'>
       <style>
         <style-rule element='table'><format attr='background-color' value='#FFFFFF' /></style-rule>
       </style>
@@ -271,7 +269,6 @@ def dashboard():
           {''.join(z)}
         </zone>
       </zones>
-      <simple-id uuid='{{{uuid_for("dashboard")}}}' />
     </dashboard>
   </dashboards>"""
 
@@ -312,7 +309,6 @@ def build():
   <worksheets>{''.join(SHEETS)}
   </worksheets>
   {dashboard()}
-  {windows()}
 </workbook>
 """
     OUT.write_text(doc, encoding="utf-8")

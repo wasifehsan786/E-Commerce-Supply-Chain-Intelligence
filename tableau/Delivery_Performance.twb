@@ -82,7 +82,6 @@
         <column caption="Freight share" datatype='real' default-format="p0.0%" name='[Calc_FreightShare]' role='measure' type='quantitative'><calculation class='tableau' formula="SUM([freight_value]) / SUM([product_value])" /></column>
         <column caption="Shipped after limit" datatype='real' default-format="p0%" name='[Calc_ShippedLate]' role='measure' type='quantitative'><calculation class='tableau' formula="SUM([seller_shipped_late]) / COUNT([order_id])" /></column>
         <column caption="Seller orders" datatype='integer' default-format="n#,##0" name='[Calc_SellerOrders]' role='measure' type='quantitative'><calculation class='tableau' formula="{ FIXED [seller] : COUNT([order_id]) }" /></column>
-      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
     </datasource>
   </datasources>
   <actions>
@@ -162,7 +161,6 @@
         <rows></rows>
         <cols></cols>
       </table>
-      <simple-id uuid='{49E95FF9-F7AD-5344-B0E7-CEF085B36AE7}' />
     </worksheet>
     <worksheet name="KPI Late rate">
       
@@ -206,7 +204,6 @@
         <rows></rows>
         <cols></cols>
       </table>
-      <simple-id uuid='{43CC563E-ACD4-5DC4-BDEC-6A9F34A43933}' />
     </worksheet>
     <worksheet name="KPI Review when late">
       
@@ -250,7 +247,6 @@
         <rows></rows>
         <cols></cols>
       </table>
-      <simple-id uuid='{B0F1A5C0-E52B-5813-B475-3BB10BC055D6}' />
     </worksheet>
     <worksheet name="KPI Freight share">
       
@@ -294,7 +290,6 @@
         <rows></rows>
         <cols></cols>
       </table>
-      <simple-id uuid='{4C8FDDAD-7029-5DC1-9040-C190D5E5652B}' />
     </worksheet>
     <worksheet name="Late by distance">
       <layout-options><title><formatted-text><run bold='true' fontcolor='#24303F' fontsize='12'>Late rate rises with distance</run></formatted-text></title></layout-options>
@@ -309,7 +304,7 @@
             <column-instance column='[distance_band]' derivation='None' name='[none:distance_band:nk]' pivot='key' type='nominal' />
             <column-instance column='[Calc_LateRate]' derivation='User' name='[usr:Calc_LateRate:qk]' pivot='key' type='quantitative' />
           </datasource-dependencies>
-          <manual-sort column='[federated.0ecomdelivery01].[none:distance_band:nk]' direction='ASC'><dictionary><bucket>&quot;0-100 km&quot;</bucket><bucket>&quot;100-500 km&quot;</bucket><bucket>&quot;500-1,000 km&quot;</bucket><bucket>&quot;1,000-2,000 km&quot;</bucket><bucket>&quot;2,000+ km&quot;</bucket></dictionary></manual-sort>
+          <sort class='manual' column='[federated.0ecomdelivery01].[none:distance_band:nk]' direction='ASC'><dictionary><bucket>&quot;0-100 km&quot;</bucket><bucket>&quot;100-500 km&quot;</bucket><bucket>&quot;500-1,000 km&quot;</bucket><bucket>&quot;1,000-2,000 km&quot;</bucket><bucket>&quot;2,000+ km&quot;</bucket></dictionary></sort>
           <aggregation value='true' />
         </view>
         <style>
@@ -340,7 +335,6 @@
         <rows>[federated.0ecomdelivery01].[usr:Calc_LateRate:qk]</rows>
         <cols>[federated.0ecomdelivery01].[none:distance_band:nk]</cols>
       </table>
-      <simple-id uuid='{56BB5AC6-0646-5F8A-B660-2F006D3D54F4}' />
     </worksheet>
     <worksheet name="Reviews by delay">
       <layout-options><title><formatted-text><run bold='true' fontcolor='#24303F' fontsize='12'>Reviews collapse after the promised date</run></formatted-text></title></layout-options>
@@ -355,7 +349,7 @@
             <column-instance column='[delay_band]' derivation='None' name='[none:delay_band:nk]' pivot='key' type='nominal' />
             <column-instance column='[Calc_AvgReview]' derivation='User' name='[usr:Calc_AvgReview:qk]' pivot='key' type='quantitative' />
           </datasource-dependencies>
-          <manual-sort column='[federated.0ecomdelivery01].[none:delay_band:nk]' direction='ASC'><dictionary><bucket>&quot;15+ early&quot;</bucket><bucket>&quot;8-14 early&quot;</bucket><bucket>&quot;1-7 early&quot;</bucket><bucket>&quot;On the day&quot;</bucket><bucket>&quot;1-3 late&quot;</bucket><bucket>&quot;4-7 late&quot;</bucket><bucket>&quot;8-14 late&quot;</bucket><bucket>&quot;15+ late&quot;</bucket></dictionary></manual-sort>
+          <sort class='manual' column='[federated.0ecomdelivery01].[none:delay_band:nk]' direction='ASC'><dictionary><bucket>&quot;15+ early&quot;</bucket><bucket>&quot;8-14 early&quot;</bucket><bucket>&quot;1-7 early&quot;</bucket><bucket>&quot;On the day&quot;</bucket><bucket>&quot;1-3 late&quot;</bucket><bucket>&quot;4-7 late&quot;</bucket><bucket>&quot;8-14 late&quot;</bucket><bucket>&quot;15+ late&quot;</bucket></dictionary></sort>
           <aggregation value='true' />
         </view>
         <style>
@@ -386,7 +380,6 @@
         <rows>[federated.0ecomdelivery01].[usr:Calc_AvgReview:qk]</rows>
         <cols>[federated.0ecomdelivery01].[none:delay_band:nk]</cols>
       </table>
-      <simple-id uuid='{794B549A-16E9-54AD-98B1-C504F916831F}' />
     </worksheet>
     <worksheet name="State map">
       <layout-options><title><formatted-text><run bold='true' fontcolor='#24303F' fontsize='12'>Late rate by customer state (bubble size = orders)</run></formatted-text></title></layout-options>
@@ -438,7 +431,6 @@
         <rows>[federated.0ecomdelivery01].[avg:customer_lat:qk]</rows>
         <cols>[federated.0ecomdelivery01].[avg:customer_lng:qk]</cols>
       </table>
-      <simple-id uuid='{E3788EA1-4D3D-5E93-A7E4-E739FA7F42E5}' />
     </worksheet>
     <worksheet name="Monthly late rate">
       <layout-options><title><formatted-text><run bold='true' fontcolor='#24303F' fontsize='12'>Late rate by purchase month</run></formatted-text></title></layout-options>
@@ -484,7 +476,6 @@
         <rows>[federated.0ecomdelivery01].[usr:Calc_LateRate:qk]</rows>
         <cols>[federated.0ecomdelivery01].[none:purchase_month:ok]</cols>
       </table>
-      <simple-id uuid='{442CA2DF-9CEB-58B8-A283-8DFD063EF071}' />
     </worksheet>
     <worksheet name="Sellers">
       <layout-options><title><formatted-text><run bold='true' fontcolor='#24303F' fontsize='12'>Sellers with 30+ orders: shipping late vs arriving late</run></formatted-text></title></layout-options>
@@ -537,12 +528,11 @@
         <rows>[federated.0ecomdelivery01].[usr:Calc_LateRate:qk]</rows>
         <cols>[federated.0ecomdelivery01].[usr:Calc_ShippedLate:qk]</cols>
       </table>
-      <simple-id uuid='{A14341ED-DC6A-530F-B09C-BDF9D20ED3C7}' />
     </worksheet>
   </worksheets>
   
   <dashboards>
-    <dashboard enable-sort-zone-taborder='true' name='Delivery Performance'>
+    <dashboard name='Delivery Performance'>
       <style>
         <style-rule element='table'><format attr='background-color' value='#FFFFFF' /></style-rule>
       </style>
@@ -554,8 +544,6 @@
 </run><run bold='true' fontcolor='#24303F' fontsize='18'>Late deliveries cost reviews, and distance drives them</run></formatted-text></zone><zone h='2500' id='11' type-v2='text' w='25000' x='0' y='8000'><formatted-text><run bold='true' fontcolor='#6B7686' fontsize='8'>ORDERS</run></formatted-text></zone><zone h='7500' id='12' name="KPI Orders" show-title='false' w='25000' x='0' y='10500'><zone-style><format attr='border-color' value='#E6E9EE' /><format attr='border-style' value='solid' /><format attr='border-width' value='1' /><format attr='margin' value='6' /></zone-style></zone><zone h='2500' id='13' type-v2='text' w='25000' x='25000' y='8000'><formatted-text><run bold='true' fontcolor='#6B7686' fontsize='8'>LATE DELIVERIES</run></formatted-text></zone><zone h='7500' id='14' name="KPI Late rate" show-title='false' w='25000' x='25000' y='10500'><zone-style><format attr='border-color' value='#E6E9EE' /><format attr='border-style' value='solid' /><format attr='border-width' value='1' /><format attr='margin' value='6' /></zone-style></zone><zone h='2500' id='15' type-v2='text' w='25000' x='50000' y='8000'><formatted-text><run bold='true' fontcolor='#6B7686' fontsize='8'>REVIEW WHEN LATE (★)</run></formatted-text></zone><zone h='7500' id='16' name="KPI Review when late" show-title='false' w='25000' x='50000' y='10500'><zone-style><format attr='border-color' value='#E6E9EE' /><format attr='border-style' value='solid' /><format attr='border-width' value='1' /><format attr='margin' value='6' /></zone-style></zone><zone h='2500' id='17' type-v2='text' w='25000' x='75000' y='8000'><formatted-text><run bold='true' fontcolor='#6B7686' fontsize='8'>FREIGHT ON TOP OF PRODUCT VALUE</run></formatted-text></zone><zone h='7500' id='18' name="KPI Freight share" show-title='false' w='25000' x='75000' y='10500'><zone-style><format attr='border-color' value='#E6E9EE' /><format attr='border-style' value='solid' /><format attr='border-width' value='1' /><format attr='margin' value='6' /></zone-style></zone><zone h='42000' id='19' name="State map" show-title='true' w='40000' x='0' y='18000'><zone-style><format attr='border-color' value='#E6E9EE' /><format attr='border-style' value='solid' /><format attr='border-width' value='1' /><format attr='margin' value='6' /></zone-style></zone><zone h='42000' id='20' name="Late by distance" show-title='true' w='30000' x='40000' y='18000'><zone-style><format attr='border-color' value='#E6E9EE' /><format attr='border-style' value='solid' /><format attr='border-width' value='1' /><format attr='margin' value='6' /></zone-style></zone><zone h='42000' id='21' name="Reviews by delay" show-title='true' w='30000' x='70000' y='18000'><zone-style><format attr='border-color' value='#E6E9EE' /><format attr='border-style' value='solid' /><format attr='border-width' value='1' /><format attr='margin' value='6' /></zone-style></zone><zone h='40000' id='22' name="Monthly late rate" show-title='true' w='50000' x='0' y='60000'><zone-style><format attr='border-color' value='#E6E9EE' /><format attr='border-style' value='solid' /><format attr='border-width' value='1' /><format attr='margin' value='6' /></zone-style></zone><zone h='40000' id='23' name="Sellers" show-title='true' w='50000' x='50000' y='60000'><zone-style><format attr='border-color' value='#E6E9EE' /><format attr='border-style' value='solid' /><format attr='border-width' value='1' /><format attr='margin' value='6' /></zone-style></zone>
         </zone>
       </zones>
-      <simple-id uuid='{C5843CDE-414A-5BB7-B755-0570A93A2099}' />
     </dashboard>
   </dashboards>
-  <windows source-height='30'><window class='worksheet' name="KPI Orders"><simple-id uuid='{67FF7D1E-B2BE-5350-BBB3-2CF65048EEA0}' /></window><window class='worksheet' name="KPI Late rate"><simple-id uuid='{CFFEA15D-DB4A-5B21-9261-70A64DB7C015}' /></window><window class='worksheet' name="KPI Review when late"><simple-id uuid='{36DB92F4-7EEF-5CE4-B3B7-D6A0B076E9A6}' /></window><window class='worksheet' name="KPI Freight share"><simple-id uuid='{CA04BC93-EDE4-5A03-A8EF-7517ED2C35F4}' /></window><window class='worksheet' name="Late by distance"><simple-id uuid='{0DA9A3B0-2BE9-5B3D-94AC-EAF29A0C16EF}' /></window><window class='worksheet' name="Reviews by delay"><simple-id uuid='{397FCA2E-0554-5C56-9433-E319C0696532}' /></window><window class='worksheet' name="State map"><simple-id uuid='{F7D96175-245F-5165-A2F2-7D147EA8CC5A}' /></window><window class='worksheet' name="Monthly late rate"><simple-id uuid='{FB468139-FD36-5DCD-BEEE-072F0F16D2B8}' /></window><window class='worksheet' name="Sellers"><simple-id uuid='{FE83DC10-5BBA-5F5D-A5AD-63ADBFED4A8D}' /></window><window class='dashboard' maximized='true' name='Delivery Performance'><simple-id uuid='{283BD216-9FE1-52D8-A607-FEB6DE211924}' /></window></windows>
 </workbook>
