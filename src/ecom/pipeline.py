@@ -20,11 +20,15 @@ EXPORTS = [
 ]
 
 
-def build(db_path: Path = DB, export: bool = True) -> duckdb.DuckDBPyConnection:
-    """Run the SQL files in order and return the open connection."""
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+def build(db_path: Path | str = DB, export: bool = True, raw_dir: Path = RAW) -> duckdb.DuckDBPyConnection:
+    """Run the SQL files in order and return the open connection.
+
+    db_path=":memory:" builds in memory (used by the tests).
+    """
+    if db_path != ":memory:":
+        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(db_path))
-    raw = RAW.as_posix()
+    raw = Path(raw_dir).as_posix()
     for name in SQL_FILES:
         con.execute((SQL / name).read_text(encoding="utf-8").replace("{raw}", raw))
     failed = con.execute(
