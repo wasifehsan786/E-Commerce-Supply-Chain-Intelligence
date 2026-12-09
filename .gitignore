@@ -19,3 +19,9 @@ Thumbs.db
 # Power BI working project (the published report is dashboards/ECommerce_Delivery.pbix)
 dashboards/powerbi/
 .pbi/
+
+# dbt
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+logs/

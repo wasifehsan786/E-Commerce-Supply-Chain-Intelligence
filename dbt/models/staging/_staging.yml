@@ -1,0 +1,64 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: "One row per order from the raw Olist orders file, with typed timestamps. Statuses are lower-cased."
+    columns:
+      - name: order_id
+        description: "Order identifier."
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: "Customer record for this order (one per order; see customer_unique_id for the person)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_customers'), field: customer_id}
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [delivered, shipped, canceled, unavailable, invoiced, processing, created, approved]
+      - name: estimated_date
+        description: "Delivery date promised to the customer at purchase."
+  - name: stg_order_items
+    description: "One row per item in an order (order_id + order_item_id)."
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('stg_orders'), field: order_id}
+      - name: shipping_limit_at
+        description: "Deadline for the seller to hand the item to the carrier."
+      - name: price
+        data_tests:
+          - dbt_utils_free_non_negative
+      - name: freight_value
+        data_tests:
+          - dbt_utils_free_non_negative
+  - name: stg_payments
+    description: "One row per payment (order_id + payment_sequential). An order can be split across payments."
+  - name: stg_reviews
+    description: "One row per review record. review_id alone is not unique; review_id + order_id is."
+    columns:
+      - name: review_score
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+  - name: stg_customers
+    description: "Customer records. customer_unique_id identifies the person across orders."
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+  - name: stg_sellers
+    columns:
+      - name: seller_id
+        data_tests: [unique, not_null]
+  - name: stg_products
+    description: "Products with the category translated to English and package volume."
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+  - name: stg_geolocation
+    description: "ZIP-prefix coordinates, with points outside Brazil removed."

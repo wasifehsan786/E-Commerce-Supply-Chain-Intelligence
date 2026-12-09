@@ -1,10 +1,13 @@
+# notebooks 01-03
 pandas==2.2.3
 numpy>=1.26,<2.3
+# warehouse and analysis
 duckdb>=1.1
+dbt-core==1.12.8
+dbt-duckdb==1.11.1
 pyarrow>=16
 scipy>=1.13
+scikit-learn>=1.5
 matplotlib>=3.8
 jupyter>=1.0
 pytest>=8
-streamlit>=1.40
-plotly>=5.22

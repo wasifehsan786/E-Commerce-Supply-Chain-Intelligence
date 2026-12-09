@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: delivery_orders
+    description: "Delivered orders purchased Jan 2017 - Aug 2018 with review, payment, distance band and late cause. Feeds the report, the model and the Tableau dashboard."
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: late_cause
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Seller shipped late', 'Carrier leg too slow']
+  - name: delivery_kpis
+    description: "Headline numbers for the whole window, one row."
+  - name: delivery_by_state
+    description: "Delivery KPIs by customer state."
+    columns:
+      - name: state
+        data_tests: [unique]
+  - name: delivery_by_seller
+    description: "Delivery KPIs by main seller, with the watch-list flag (30+ orders and late at least twice the marketplace rate)."
+    columns:
+      - name: seller_id
+        data_tests: [unique]
+  - name: delivery_by_month
+    description: "Delivery KPIs by purchase month."
+  - name: review_by_delay
+    description: "Average review and 1-2 star share by days early or late against the promised date."
+  - name: late_by_distance
+    description: "Late rate, delivery time and freight share by seller-to-customer distance band."
+
+exposures:
+  - name: tableau_delivery_dashboard
+    label: Tableau Public dashboard
+    type: dashboard
+    maturity: high
+    description: "Interactive delivery-performance dashboard on Tableau Public."
+    owner: {name: Wasif Ehsan, email: wasifehsan2864@gmail.com}
+    depends_on: [ref('delivery_orders'), ref('delivery_by_seller'), ref('delivery_by_state')]
+  - name: quarto_report
+    label: Delivery performance report
+    type: analysis
+    maturity: high
+    description: "Quarto report with the findings, the late-delivery model and the promise-date simulation."
+    owner: {name: Wasif Ehsan, email: wasifehsan2864@gmail.com}
+    depends_on: [ref('delivery_orders'), ref('delivery_kpis'), ref('review_by_delay'), ref('late_by_distance')]

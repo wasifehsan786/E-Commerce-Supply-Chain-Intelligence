@@ -1,0 +1,8 @@
+# Local DuckDB file; no credentials needed.
+ecommerce_delivery:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "../data/warehouse.duckdb"
+      threads: 4

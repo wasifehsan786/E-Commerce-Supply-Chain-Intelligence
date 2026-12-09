@@ -1,0 +1,45 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: "Order fulfilment fact: one row per order with delivery timing, the late flag, cause and seller-to-customer distance."
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_unique_id}
+      - name: is_late
+        description: "Delivered after the promised date. A delivery on the promised day is on time (dates, not times, are compared)."
+      - name: days_vs_promise
+        description: "Delivery date minus promised date in days; negative means early."
+      - name: seller_shipped_late
+        description: "The parcel reached the carrier after the seller's shipping limit."
+      - name: distance_km
+        description: "Straight-line distance between the customer's and the main seller's ZIP-prefix centres."
+      - name: flag_carrier_before_purchase
+        description: "Source data issue kept as a flag: carrier date earlier than purchase."
+  - name: fct_order_items
+    description: "One row per order item (sales line)."
+  - name: fct_payments
+    description: "One row per payment transaction."
+  - name: fct_reviews
+    description: "One row per review record, with positive (4-5) and negative (1-2) flags."
+  - name: dim_customer
+    description: "One row per person (customer_unique_id), at the location of their latest order."
+    columns:
+      - name: customer_unique_id
+        data_tests: [unique, not_null]
+  - name: dim_seller
+    description: "Sellers with ZIP-prefix coordinates."
+    columns:
+      - name: seller_id
+        data_tests: [unique, not_null]
+  - name: dim_product
+    description: "Products with English category, weight and volume."
+  - name: dim_date
+    description: "Calendar from Sep 2016 to Dec 2018."
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
