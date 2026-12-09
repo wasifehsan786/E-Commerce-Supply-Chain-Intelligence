@@ -1,0 +1,38 @@
+---
+title: "Decision memo: cutting late deliveries and the reviews they cost"
+subtitle: "To: Head of Operations · From: Wasif Ehsan, Data and Business Analyst"
+---
+
+```{python}
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd().parent))
+from analysis.data import EXPORTS, query
+k = query("SELECT * FROM delivery.delivery_kpis").iloc[0]
+risk = json.loads((EXPORTS / "late_risk_metrics.json").read_text())
+promise = json.loads((EXPORTS / "promise_simulation.json").read_text())
+normal = promise["by_period"]["Apr-Aug 2018 (normal)"]
+reviewed_before = float((EXPORTS / "review_timing.txt").read_text())
+P = lambda x, d=1: f"{x:.{d}%}"
+```
+
+**Decision needed:** approve three low-cost changes to delivery promises, review timing and shipment monitoring, and a carrier review for long routes.
+
+## Problem
+`{python} P(k.late_rate)` of orders arrive after the promised date. Those orders average `{python} f"{k.review_late:.1f}"` stars against `{python} f"{k.review_on_time:.1f}"`, and `{python} P(k.negative_share_late, 0)` of them get one or two stars. Lateness rises steadily with distance, and seven in ten late orders run over in transit, not at the seller.
+
+## Options considered
+
+| Option | Cost | Effect (tested on 2018 orders) | Recommendation |
+|---|---|---|---|
+| A. Ask for reviews after delivery | Very low: change one trigger | Stops reviews of parcels still in transit (`{python} P(reviewed_before, 0)` of late orders today) | **Do now** |
+| B. Promise by route (95th percentile of predicted time) | Low: model + estimate service | Same average promise; late orders `{python} P(normal['current_late_rate'])` → `{python} P(normal['model_late_rate'])` in normal months | **Do now, A/B test first** |
+| C. Score shipments at handoff, act on the riskiest 10% | Medium: daily scoring job + playbook | Targets `{python} P(risk['at_handoff']['top10_share_of_late_caught'], 0)` of late orders | **Pilot for 8 weeks** |
+| D. Carrier review for routes over 1,000 km | Medium: negotiation | Long routes are late 2-3 times as often | **Start with the north-east and Rio** |
+| E. Promise longer dates for everyone | None | Fewer late orders but slower-looking offers and lost conversion | Not recommended |
+
+## How we will know it worked
+Monthly, by state and route: late rate, share of 1-2 star reviews, average promised days, and the share of reviews written before delivery (target: under 5%).
+
+## Risks
+A shorter, honest promise could show some customers a longer date than today; the A/B test protects conversion. The handoff model needs retraining every quarter as carriers and volumes change.

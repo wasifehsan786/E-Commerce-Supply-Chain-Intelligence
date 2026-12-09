@@ -26,3 +26,9 @@ dbt/dbt_packages/
 dbt/logs/
 logs/
 dbt/.user.yml
+
+# Quarto
+site/
+report/.quarto/
+report/*_files/
+report/*.html

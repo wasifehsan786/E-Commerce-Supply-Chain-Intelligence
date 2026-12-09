@@ -1,0 +1,43 @@
+---
+title: "Data, pipeline and quality"
+---
+
+```{python}
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd().parent))
+import pandas as pd
+from analysis.data import query
+```
+
+## Source
+[Olist Brazilian E-Commerce Public Dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce): 99,441 orders from 2016 to 2018 across nine tables, licensed CC BY-NC-SA 4.0. The raw files are kept byte-for-byte in `data/raw` (gzip-compressed).
+
+## Pipeline
+
+```{mermaid}
+flowchart LR
+    R[(9 raw CSV files)] --> N[Notebooks 01-03<br/>profiling, cleaning, schema design]
+    R --> S[dbt staging<br/>typed, cleaned]
+    S --> I[dbt intermediate<br/>one row per order]
+    I --> C[dbt core<br/>star schema]
+    C --> D[dbt delivery marts]
+    D --> M[Python: risk model,<br/>promise simulation, review themes]
+    D --> T[Tableau Public dashboard]
+    M --> Q[This report]
+    D --> Q
+```
+
+Every table and column is documented in the [dbt docs](dbt/index.html), including a lineage graph.
+
+## Quality checks
+dbt runs `{python} "over 40"` tests on every push: unique and non-null keys, relationships between tables, accepted values, non-negative prices, row counts that must match the raw files, and the headline numbers in this report. Source issues found in profiling are kept and reported as warnings, not silently fixed:
+
+```{python}
+f = query("""
+    SELECT 'Carrier date before purchase' AS issue, count(*) FILTER (WHERE flag_carrier_before_purchase) AS orders FROM core.fct_orders
+    UNION ALL SELECT 'Delivered before carrier handoff', count(*) FILTER (WHERE flag_delivery_before_carrier) FROM core.fct_orders
+    UNION ALL SELECT 'Orders with no items', count(*) FILTER (WHERE items IS NULL) FROM core.fct_orders
+""")
+f
+```

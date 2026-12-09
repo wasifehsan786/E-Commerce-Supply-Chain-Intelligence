@@ -1,0 +1,48 @@
+project:
+  type: website
+  output-dir: ../site
+
+website:
+  title: "Delivery Performance · Olist"
+  site-url: https://wasifehsan786.github.io/E-Commerce-Supply-Chain-Intelligence/
+  repo-url: https://github.com/wasifehsan786/E-Commerce-Supply-Chain-Intelligence
+  navbar:
+    left:
+      - href: index.qmd
+        text: Report
+      - href: memo.qmd
+        text: Decision memo
+      - href: process.qmd
+        text: Process and KPIs
+      - href: model.qmd
+        text: Model
+      - href: data.qmd
+        text: Data and quality
+    right:
+      - text: Data docs (dbt)
+        href: dbt/index.html
+      - icon: github
+        href: https://github.com/wasifehsan786/E-Commerce-Supply-Chain-Intelligence
+  page-footer:
+    left: "Wasif Ehsan · Data and Business Analyst"
+    right: "Data: Olist Brazilian e-commerce (CC BY-NC-SA 4.0)"
+
+format:
+  html:
+    theme: [cosmo, theme.scss]
+    toc: true
+    toc-depth: 2
+    code-fold: true
+    code-summary: "Show code"
+    fig-align: left
+    fig-width: 7.5
+    fig-height: 3.4
+    fig-dpi: 130
+    smooth-scroll: true
+
+jupyter: python3
+
+execute:
+  echo: false
+  warning: false
+  freeze: false

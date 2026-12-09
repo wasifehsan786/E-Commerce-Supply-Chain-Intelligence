@@ -1,0 +1,22 @@
+/*-- scss:defaults --*/
+$primary: #1B2A41;
+$link-color: #1F5C99;
+$body-color: #24303F;
+$headings-color: #1B2A41;
+$navbar-bg: #1B2A41;
+$font-family-sans-serif: "Inter", "Segoe UI", system-ui, sans-serif;
+$font-size-base: 1rem;
+
+/*-- scss:rules --*/
+h1.title { font-weight: 800; letter-spacing: -0.02em; }
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 1.2rem 0 1.6rem; }
+.kpi { border: 1px solid #E6E9EE; border-radius: 10px; padding: 12px 14px; background: #FAFBFC; }
+.kpi span { display: block; }
+.kpi .label { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: #6B7686; }
+.kpi .value { font-size: 1.7rem; font-weight: 700; color: #1B2A41; line-height: 1.2; }
+.kpi .value.alert { color: #C77F14; }
+.kpi .sub { font-size: 0.8rem; color: #6B7686; }
+.callout-tip { border-left-color: #E8A33D !important; }
+table { font-size: 0.92rem; }
+
+.cell-output-display img, .quarto-figure img { max-width: 100%; height: auto; }

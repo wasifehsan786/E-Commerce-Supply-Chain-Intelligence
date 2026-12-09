@@ -1,0 +1,66 @@
+---
+title: "Late-delivery model and promise simulation"
+---
+
+```{python}
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd().parent))
+import numpy as np, pandas as pd, matplotlib.pyplot as plt, matplotlib.ticker as mtick
+from analysis import style
+from analysis.data import EXPORTS
+style.apply()
+risk = json.loads((EXPORTS / "late_risk_metrics.json").read_text())
+scores = pd.read_csv(EXPORTS / "late_risk_scores.csv")
+```
+
+## Set-up
+
+* **Target:** delivered after the promised date.
+* **Validation:** trained on orders bought in 2017 (`{python} f"{risk['train_orders']:,}"`), tested on every order bought in 2018 (`{python} f"{risk['test_orders']:,}"`). A time split, so the test looks like real use.
+* **No leakage:** seller, route and marketplace history only count orders already delivered before each new order was placed (unit tests check this).
+* **Model:** gradient-boosted trees (scikit-learn `HistGradientBoostingClassifier`).
+
+## Results
+
+| Moment | AUC | Average precision | Late orders in the riskiest 10% | Lift |
+|---|---|---|---|---|
+| At purchase | `{python} f"{risk['at_purchase']['auc']:.2f}"` | `{python} f"{risk['at_purchase']['average_precision']:.2f}"` | `{python} f"{risk['at_purchase']['top10_share_of_late_caught']:.0%}"` | `{python} f"{risk['at_purchase']['top10_lift']:.1f}×"` |
+| At carrier handoff | `{python} f"{risk['at_handoff']['auc']:.2f}"` | `{python} f"{risk['at_handoff']['average_precision']:.2f}"` | `{python} f"{risk['at_handoff']['top10_share_of_late_caught']:.0%}"` | `{python} f"{risk['at_handoff']['top10_lift']:.1f}×"` |
+
+The base late rate in 2018 was `{python} f"{risk['at_handoff']['base_rate']:.1%}"`. At purchase the model is only modestly useful: lateness mostly depends on what happens after the order is placed. At handoff it becomes a practical triage tool.
+
+```{python}
+#| label: fig-gain
+fig, ax = plt.subplots()
+for col, colr, lab in (("risk_at_handoff", style.NAVY, "At handoff"), ("risk_at_purchase", style.SOFT, "At purchase")):
+    s = scores.sort_values(col, ascending=False)
+    gain = s.is_late.cumsum() / s.is_late.sum()
+    ax.plot(np.arange(1, len(s) + 1) / len(s), gain, color=colr, lw=2.5, label=lab)
+ax.plot([0, 1], [0, 1], color=style.GRID, ls="--", label="Random")
+ax.axvline(0.10, color=style.AMBER, lw=1)
+ax.xaxis.set_major_formatter(mtick.PercentFormatter(1.0)); ax.yaxis.set_major_formatter(mtick.PercentFormatter(1.0))
+ax.set_xlabel("Shipments checked, riskiest first"); ax.set_ylabel("Late orders caught")
+ax.legend(frameon=False); ax.set_title("Checking the riskiest shipments first catches late orders much sooner")
+plt.show()
+```
+
+## What drives the risk
+
+```{python}
+drivers = pd.DataFrame(risk["drivers"])
+drivers.rename(columns={"feature": "Feature", "auc_drop": "AUC lost when shuffled"})
+```
+
+The strongest signal is how much time is left at handoff compared with how long the route usually takes. Customer state, season and distance follow.
+
+## Promise simulation
+
+```{python}
+pd.read_csv(EXPORTS / "promise_by_distance.csv", index_col=0).round(3)
+```
+
+A quantile model (95th percentile of delivery days) gives short routes a tighter promise and long routes a more honest one. Across 2018 it keeps the average promise the same and lowers the late rate in every distance band except 500-1,000 km, where it is roughly unchanged.
+
+## Limits
+No carrier or tracking events are in the data, so the handoff model cannot see in-transit problems. The February-March 2018 disruption was not predictable from order data.

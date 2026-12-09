@@ -1,0 +1,60 @@
+---
+title: "Order-to-delivery process and KPI tree"
+---
+
+## Today (as-is)
+
+```{mermaid}
+flowchart TD
+    A[Customer pays] --> B[Promise date set<br/>from a fixed estimate]
+    B --> C[Seller prepares order]
+    C --> D{Shipped before<br/>the shipping limit?}
+    D -- "no (late handoff)" --> E[Carrier leg]
+    D -- yes --> E
+    E --> F{Delivered by the<br/>promised date?}
+    F -- yes --> G[Review request<br/>on the promised date]
+    F -- no --> G
+    G --> H[Late customers review<br/>a parcel not yet received]
+    style H fill:#FCEBD0,stroke:#E8A33D
+    style B fill:#FCEBD0,stroke:#E8A33D
+```
+
+## Proposed (to-be)
+
+```{mermaid}
+flowchart TD
+    A[Customer pays] --> B[Promise set by route:<br/>95th percentile of predicted time]
+    B --> C[Seller prepares order]
+    C --> D{Shipped before<br/>the shipping limit?}
+    D -- no --> W[Seller watch list]
+    D -- yes --> E[Carrier handoff]
+    W --> E
+    E --> S[Risk score at handoff]
+    S -- "top 10% risk" --> X[Proactive message<br/>+ carrier escalation]
+    S -- other --> F[Delivery]
+    X --> F
+    F --> G[Review request<br/>after delivery]
+    style B fill:#DDF1EE,stroke:#2A9D8F
+    style S fill:#DDF1EE,stroke:#2A9D8F
+    style G fill:#DDF1EE,stroke:#2A9D8F
+```
+
+## KPI tree
+
+```{mermaid}
+flowchart TD
+    R[Average review score] --> L[Late rate]
+    R --> Q[Fulfilment accuracy<br/>wrong, missing, damaged]
+    R --> T[Review timing<br/>share reviewed before delivery]
+    L --> P[Promise accuracy<br/>promised vs actual days by route]
+    L --> H[Seller handoff on time]
+    L --> C[Carrier transit time<br/>by distance band]
+```
+
+| KPI | Definition | Today | Target |
+|---|---|---|---|
+| Late rate | Delivered after the promised date ÷ delivered orders | 6.8% | below 4% |
+| Review before delivery | Reviews created before the delivery date ÷ reviews of late orders | 88% | below 5% |
+| Promise gap | Average promised days − median actual days | about 14 days | under 8 days by route |
+| Seller handoff on time | Handed to the carrier by the shipping limit ÷ delivered orders | about 91% | 97% |
+| 1-2 star share | Reviews scoring 1 or 2 ÷ reviews | about 13% | below 10% |
