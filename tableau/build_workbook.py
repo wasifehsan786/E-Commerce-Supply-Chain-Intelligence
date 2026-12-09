@@ -289,10 +289,20 @@ def actions():
     return "<actions>" + "".join(out) + "\n  </actions>"
 
 
+CARDS = ("<cards><edge name='left'><strip size='160'><card type='pages' /><card type='filters' /><card type='marks' /></strip></edge>"
+         "<edge name='top'><strip size='2147483647'><card type='columns' /></strip><strip size='2147483647'><card type='rows' /></strip>"
+         "<strip size='30'><card type='title' /></strip></edge></cards>")
+
+
+def sheet_names():
+    return [s.split("<worksheet name=")[1].split(">")[0].strip("'\"") for s in SHEETS]
+
+
 def windows():
-    names = [s.split("<worksheet name=")[1].split(">")[0].strip("'\"") for s in SHEETS]
-    w = [f"<window class='worksheet' name={quoteattr(n)}><simple-id uuid='{{{uuid_for('w' + n)}}}' /></window>" for n in names]
-    w.append(f"<window class='dashboard' maximized='true' name='Delivery Performance'><simple-id uuid='{{{uuid_for('wdash')}}}' /></window>")
+    w = [f"<window class='worksheet' name={quoteattr(n)}>{CARDS}</window>" for n in sheet_names()]
+    vps = "".join(f"<viewpoint name={quoteattr(n)}><zoom type='entire-view' /></viewpoint>" for n in sheet_names())
+    if dashboard():
+        w.append(f"<window class='dashboard' maximized='true' name='Delivery Performance'><viewpoints>{vps}</viewpoints><active id='-1' /></window>")
     return "<windows source-height='30'>" + "".join(w) + "</windows>"
 
 
@@ -309,6 +319,7 @@ def build():
   <worksheets>{''.join(SHEETS)}
   </worksheets>
   {dashboard()}
+  {windows()}
 </workbook>
 """
     OUT.write_text(doc, encoding="utf-8")
@@ -318,4 +329,11 @@ def build():
 
 
 if __name__ == "__main__":
+    build()
+    # a one-sheet test file, to narrow down any load problem
+    full = list(SHEETS)
+    SHEETS[:] = [s for s in full if "Late by distance" in s]
+    OUT, _dash = ROOT / "tableau" / "Test_one_sheet.twb", dashboard
+    dashboard = lambda: ""
+    actions = lambda: ""
     build()

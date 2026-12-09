@@ -1,0 +1,137 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<workbook source-build='2025.1.0 (20251.25.0520.1641)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <preference name='ui.shelf.height' value='26' />
+  </preferences>
+  <datasources>
+    <datasource caption='Delivered orders' inline='true' name='federated.0ecomdelivery01' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='tableau_orders' name='textscan.0ecomorders01'>
+            <connection class='textscan' directory="D:/Wasif/MS Business Analytics/Projects/E-Commerce-Supply-Chain-Intelligence/data/exports" filename='tableau_orders.csv' password='' server='' />
+          </named-connection>
+        </named-connections>
+        <relation connection='textscan.0ecomorders01' name='tableau_orders.csv' table='[tableau_orders#csv]' type='table'>
+          <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+              <column datatype='string' name='order_id' ordinal='0' />
+              <column datatype='date' name='purchase_date' ordinal='1' />
+              <column datatype='date' name='purchase_month' ordinal='2' />
+              <column datatype='string' name='customer_state' ordinal='3' />
+              <column datatype='string' name='seller_state' ordinal='4' />
+              <column datatype='string' name='seller' ordinal='5' />
+              <column datatype='string' name='category' ordinal='6' />
+              <column datatype='real' name='distance_km' ordinal='7' />
+              <column datatype='string' name='distance_band' ordinal='8' />
+              <column datatype='integer' name='delivery_days' ordinal='9' />
+              <column datatype='integer' name='promised_days' ordinal='10' />
+              <column datatype='integer' name='days_vs_promise' ordinal='11' />
+              <column datatype='integer' name='is_late' ordinal='12' />
+              <column datatype='string' name='late_cause' ordinal='13' />
+              <column datatype='integer' name='seller_shipped_late' ordinal='14' />
+              <column datatype='real' name='days_to_carrier' ordinal='15' />
+              <column datatype='integer' name='distance_order' ordinal='16' />
+              <column datatype='integer' name='delay_order' ordinal='17' />
+              <column datatype='string' name='delay_band' ordinal='18' />
+              <column datatype='real' name='review_score' ordinal='19' />
+              <column datatype='real' name='product_value' ordinal='20' />
+              <column datatype='real' name='freight_value' ordinal='21' />
+              <column datatype='string' name='payment_type' ordinal='22' />
+              <column datatype='real' name='customer_lat' ordinal='23' />
+              <column datatype='real' name='customer_lng' ordinal='24' />
+              <column datatype='real' name='seller_lat' ordinal='25' />
+              <column datatype='real' name='seller_lng' ordinal='26' />
+              <column datatype='string' name='customer_region' ordinal='27' />
+          </columns>
+        </relation>
+      </connection>
+      <aliases enabled='yes' />
+        <column datatype='string' name='[order_id]' role='dimension' type='nominal' />
+        <column caption="Purchase date" datatype='date' name='[purchase_date]' role='dimension' type='ordinal' />
+        <column datatype='date' name='[purchase_month]' role='dimension' type='ordinal' />
+        <column caption="Customer state" datatype='string' name='[customer_state]' role='dimension' type='nominal' />
+        <column datatype='string' name='[seller_state]' role='dimension' type='nominal' />
+        <column caption="Seller" datatype='string' name='[seller]' role='dimension' type='nominal' />
+        <column caption="Category" datatype='string' name='[category]' role='dimension' type='nominal' />
+        <column datatype='real' name='[distance_km]' role='measure' type='quantitative' />
+        <column caption="Distance" datatype='string' name='[distance_band]' role='dimension' type='nominal' />
+        <column datatype='integer' name='[delivery_days]' role='measure' type='quantitative' />
+        <column datatype='integer' name='[promised_days]' role='measure' type='quantitative' />
+        <column datatype='integer' name='[days_vs_promise]' role='measure' type='quantitative' />
+        <column datatype='integer' name='[is_late]' role='measure' type='quantitative' />
+        <column caption="Late cause" datatype='string' name='[late_cause]' role='dimension' type='nominal' />
+        <column datatype='integer' name='[seller_shipped_late]' role='measure' type='quantitative' />
+        <column datatype='real' name='[days_to_carrier]' role='measure' type='quantitative' />
+        <column datatype='integer' name='[distance_order]' role='dimension' type='ordinal' />
+        <column datatype='integer' name='[delay_order]' role='dimension' type='ordinal' />
+        <column caption="Days against promise" datatype='string' name='[delay_band]' role='dimension' type='nominal' />
+        <column datatype='real' name='[review_score]' role='measure' type='quantitative' />
+        <column datatype='real' name='[product_value]' role='measure' type='quantitative' />
+        <column datatype='real' name='[freight_value]' role='measure' type='quantitative' />
+        <column datatype='string' name='[payment_type]' role='dimension' type='nominal' />
+        <column datatype='real' name='[customer_lat]' role='measure' type='quantitative' semantic-role='[Geographical].[Latitude]' />
+        <column datatype='real' name='[customer_lng]' role='measure' type='quantitative' semantic-role='[Geographical].[Longitude]' />
+        <column datatype='real' name='[seller_lat]' role='measure' type='quantitative' />
+        <column datatype='real' name='[seller_lng]' role='measure' type='quantitative' />
+        <column caption="Region" datatype='string' name='[customer_region]' role='dimension' type='nominal' />
+        <column caption="Orders" datatype='real' default-format="n#,##0" name='[Calc_Orders]' role='measure' type='quantitative'><calculation class='tableau' formula="COUNT([order_id])" /></column>
+        <column caption="Late rate" datatype='real' default-format="p0.0%" name='[Calc_LateRate]' role='measure' type='quantitative'><calculation class='tableau' formula="SUM([is_late]) / COUNT([order_id])" /></column>
+        <column caption="Review when late" datatype='real' default-format="n0.0" name='[Calc_ReviewLate]' role='measure' type='quantitative'><calculation class='tableau' formula="AVG(IF [is_late] = 1 THEN [review_score] END)" /></column>
+        <column caption="Review when on time" datatype='real' default-format="n0.0" name='[Calc_ReviewOnTime]' role='measure' type='quantitative'><calculation class='tableau' formula="AVG(IF [is_late] = 0 THEN [review_score] END)" /></column>
+        <column caption="Average review" datatype='real' default-format="n0.00" name='[Calc_AvgReview]' role='measure' type='quantitative'><calculation class='tableau' formula="AVG([review_score])" /></column>
+        <column caption="Freight share" datatype='real' default-format="p0.0%" name='[Calc_FreightShare]' role='measure' type='quantitative'><calculation class='tableau' formula="SUM([freight_value]) / SUM([product_value])" /></column>
+        <column caption="Shipped after limit" datatype='real' default-format="p0%" name='[Calc_ShippedLate]' role='measure' type='quantitative'><calculation class='tableau' formula="SUM([seller_shipped_late]) / COUNT([order_id])" /></column>
+        <column caption="Seller orders" datatype='integer' default-format="n#,##0" name='[Calc_SellerOrders]' role='measure' type='quantitative'><calculation class='tableau' formula="{ FIXED [seller] : COUNT([order_id]) }" /></column>
+    </datasource>
+  </datasources>
+  
+  <worksheets>
+    <worksheet name="Late by distance">
+      <layout-options><title><formatted-text><run bold='true' fontcolor='#24303F' fontsize='12'>Late rate rises with distance</run></formatted-text></title></layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Delivered orders' name='federated.0ecomdelivery01' />
+          </datasources>
+          <datasource-dependencies datasource='federated.0ecomdelivery01'>
+            <column caption="Distance" datatype='string' name='[distance_band]' role='dimension' type='nominal' />
+            <column caption="Late rate" datatype='real' default-format="p0.0%" name='[Calc_LateRate]' role='measure' type='quantitative'><calculation class='tableau' formula="SUM([is_late]) / COUNT([order_id])" /></column>
+            <column-instance column='[distance_band]' derivation='None' name='[none:distance_band:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_LateRate]' derivation='User' name='[usr:Calc_LateRate:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <sort class='manual' column='[federated.0ecomdelivery01].[none:distance_band:nk]' direction='ASC'><dictionary><bucket>&quot;0-100 km&quot;</bucket><bucket>&quot;100-500 km&quot;</bucket><bucket>&quot;500-1,000 km&quot;</bucket><bucket>&quot;1,000-2,000 km&quot;</bucket><bucket>&quot;2,000+ km&quot;</bucket></dictionary></sort>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='worksheet'>
+            <format attr='font-family' value='Tableau Book' />
+          </style-rule>
+          <style-rule element='axis'>
+            <format attr='color' value='#6B7686' />
+          </style-rule>
+          <style-rule element='gridline'>
+            <format attr='line-visibility' value='off' />
+          </style-rule>
+          
+        </style>
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view><breakdown value='auto' /></view>
+            <mark class='Bar' />
+            <encodings></encodings>
+            <style>
+              <style-rule element='mark'>
+                <format attr='mark-color' value='#1B2A41' />
+                <format attr='mark-labels-show' value='true' />
+              </style-rule>
+            </style>
+          </pane>
+        </panes>
+        <rows>[federated.0ecomdelivery01].[usr:Calc_LateRate:qk]</rows>
+        <cols>[federated.0ecomdelivery01].[none:distance_band:nk]</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+  
+  <windows source-height='30'><window class='worksheet' name="Late by distance"><cards><edge name='left'><strip size='160'><card type='pages' /><card type='filters' /><card type='marks' /></strip></edge><edge name='top'><strip size='2147483647'><card type='columns' /></strip><strip size='2147483647'><card type='rows' /></strip><strip size='30'><card type='title' /></strip></edge></cards></window></windows>
+</workbook>
