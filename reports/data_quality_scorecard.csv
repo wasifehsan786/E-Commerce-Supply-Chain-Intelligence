@@ -1,0 +1,15 @@
+domain,check,result,affected_records,decision
+Orders,Unique order_id,True,0,Pass — one row per order
+Orders,Temporal: carrier before purchase,False,166,Flag — preserve source timestamp
+Orders,Temporal: delivery before carrier,False,23,Flag — preserve source timestamps
+Customers,Customer referential integrity,True,0,Pass
+Order Items,Order-item composite key,True,0,Pass — composite key unique
+Order Items,Orders without items,False,775,Flag — preserve orders; do not fabricate items
+Payments,Payment composite key,True,0,Pass — composite key unique
+Payments,Orders without payments,False,1,Flag — preserve missing payment
+Products,Product referential integrity,True,0,Pass
+Sellers,Seller referential integrity,True,0,Pass
+Reviews,Review → order integrity,True,0,Pass
+Reviews,Exact duplicate review rows,True,0,Pass — preserve repeated review IDs
+Geolocation,Seller ZIP coverage,False,7,Flag — supplementary reference only
+Financial,Order financial reconciliation,False,378,Flag differences; preserve source values
