@@ -41,7 +41,7 @@ def build(db_path: Path | str = DB, export: bool = True, raw_dir: Path = RAW) ->
         for table in EXPORTS:
             target = (MARTS / table).as_posix()
             if table == "mart_orders":  # the large order-level table is stored as Parquet
-                con.execute(f"COPY (SELECT * FROM {table} ORDER BY order_id) TO '{target}.parquet' (FORMAT parquet, COMPRESSION zstd)")
+                con.execute(f"COPY (SELECT * FROM {table} ORDER BY order_id) TO '{target}.parquet' (FORMAT parquet, COMPRESSION snappy)")
             else:
                 con.execute(f"COPY {table} TO '{target}.csv' (HEADER)")
     return con

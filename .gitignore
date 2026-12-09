@@ -15,3 +15,7 @@ data/*.duckdb.wal
 # OS
 .DS_Store
 Thumbs.db
+
+# Power BI working project (the published report is dashboards/ECommerce_Delivery.pbix)
+dashboards/powerbi/
+.pbi/
