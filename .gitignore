@@ -32,3 +32,7 @@ site/
 report/.quarto/
 report/*_files/
 report/*.html
+
+# Tableau: the packaged .twbx is the published file
+tableau/*.twb
+hyperd*.log

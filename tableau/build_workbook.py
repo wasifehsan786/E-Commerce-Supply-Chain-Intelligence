@@ -9,6 +9,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data" / "exports"   # pass your local folder if different
+DATA_LOCAL = ROOT / "data" / "exports"
 OUT = ROOT / "tableau" / "Delivery_Performance.twb"
 DS = "federated.0ecomdelivery01"
 CONN = "textscan.0ecomorders01"
@@ -94,6 +95,11 @@ def datasource():
       </connection>
       <aliases enabled='yes' />
         {column_defs()}
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/delivery_orders.hyper' default-settings='yes' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+        </connection>
+      </extract>
     </datasource>"""
 
 
@@ -306,6 +312,43 @@ def windows():
     return "<windows source-height='30'>" + "".join(w) + "</windows>"
 
 
+def build_hyper(path: Path) -> None:
+    """Write the Tableau extract (.hyper) from the CSV export, so the workbook works in Tableau Public."""
+    import pandas as pd
+    from tableauhyperapi import (Connection, CreateMode, HyperProcess, Inserter, SqlType, TableDefinition,
+                                 TableName, Telemetry)
+    types = {"string": SqlType.text(), "date": SqlType.date(), "real": SqlType.double(), "integer": SqlType.big_int()}
+    df = pd.read_csv(DATA_LOCAL / "tableau_orders.csv", dtype={n: "string" for n, dt, _, _ in COLUMNS if dt == "string"})
+    for n, dt, _, _ in COLUMNS:
+        if dt == "date":
+            df[n] = pd.to_datetime(df[n]).dt.date
+        elif dt == "integer":
+            df[n] = df[n].astype("Int64")
+    table = TableDefinition(TableName("Extract", "Extract"), [TableDefinition.Column(n, types[dt]) for n, dt, _, _ in COLUMNS])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with HyperProcess(Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU) as hyper:
+        with Connection(hyper.endpoint, str(path), CreateMode.CREATE_AND_REPLACE) as con:
+            con.catalog.create_schema("Extract")
+            con.catalog.create_table(table)
+            rows = [[None if pd.isna(v) else v for v in r] for r in df[[n for n, *_ in COLUMNS]].itertuples(index=False)]
+            with Inserter(con, table) as ins:
+                ins.add_rows(rows)
+                ins.execute()
+
+
+def package(twb: Path) -> Path:
+    """Bundle the workbook and its extract as a packaged workbook (.twbx) for Tableau Public."""
+    import tempfile
+    import zipfile
+    hyper = Path(tempfile.mkdtemp()) / "delivery_orders.hyper"
+    build_hyper(hyper)
+    out = twb.with_suffix(".twbx")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(twb, twb.name)
+        z.write(hyper, "Data/Extracts/delivery_orders.hyper")
+    return out
+
+
 def build():
     doc = f"""<?xml version='1.0' encoding='utf-8' ?>
 <workbook source-build='2025.1.0 (20251.25.0520.1641)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
@@ -325,15 +368,8 @@ def build():
     OUT.write_text(doc, encoding="utf-8")
     import xml.dom.minidom
     xml.dom.minidom.parseString(OUT.read_bytes())  # fails loudly if the XML is malformed
-    print("written", OUT)
+    print("written", package(OUT))
 
 
 if __name__ == "__main__":
-    build()
-    # a one-sheet test file, to narrow down any load problem
-    full = list(SHEETS)
-    SHEETS[:] = [s for s in full if "Late by distance" in s]
-    OUT, _dash = ROOT / "tableau" / "Test_one_sheet.twb", dashboard
-    dashboard = lambda: ""
-    actions = lambda: ""
     build()
