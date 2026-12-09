@@ -1,0 +1,2 @@
+orders,product_sales,freight,freight_share,delivered_orders,late_rate,median_delivery_days,avg_promised_days,avg_review,review_late,review_on_time,negative_share_late,negative_share_on_time
+98353,13541712.78,2244490.79,0.16574644776951178,96203,0.06788769580990198,10.0,24.284793613504775,4.1565787637784295,2.27195045468799,4.291361111734057,0.623549702100972,0.09211500078491175

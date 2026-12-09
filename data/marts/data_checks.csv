@@ -1,0 +1,15 @@
+check_name,severity,passed,affected
+fact_order one row per order,error,true,0
+every order has a customer,error,true,0
+order rows match raw file,error,true,0
+order items unique on order_id + item,error,true,0
+order item rows match raw file,error,true,0
+payments unique on order_id + sequence,error,true,0
+reviews unique on review_id + order_id,error,true,0
+review scores between 1 and 5,error,true,0
+no negative prices or freight,error,true,0
+delivered orders have a delivery date,flag,false,8
+carrier handoff not before purchase,flag,false,166
+delivery not before carrier handoff,flag,false,23
+every order has at least one item,flag,false,775
+payments equal items + freight (within 1 BRL),flag,false,249
