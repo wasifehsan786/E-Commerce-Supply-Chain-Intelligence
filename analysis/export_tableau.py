@@ -18,7 +18,17 @@ def run() -> None:
     orders = query("""
         SELECT order_id, purchase_date, purchase_month, customer_state, seller_state, left(seller_id, 8) AS seller,
                category, distance_km, distance_band, delivery_days, promised_days, days_vs_promise,
-               is_late, late_cause, seller_shipped_late, round(days_to_carrier, 1) AS days_to_carrier,
+               is_late::INT AS is_late, late_cause, coalesce(seller_shipped_late, false)::INT AS seller_shipped_late,
+               round(days_to_carrier, 1) AS days_to_carrier,
+               CASE distance_band WHEN '0-100 km' THEN 1 WHEN '100-500 km' THEN 2 WHEN '500-1,000 km' THEN 3
+                    WHEN '1,000-2,000 km' THEN 4 WHEN '2,000+ km' THEN 5 END AS distance_order,
+               CASE WHEN days_vs_promise <= -15 THEN 1 WHEN days_vs_promise <= -8 THEN 2 WHEN days_vs_promise <= -1 THEN 3
+                    WHEN days_vs_promise = 0 THEN 4 WHEN days_vs_promise <= 3 THEN 5 WHEN days_vs_promise <= 7 THEN 6
+                    WHEN days_vs_promise <= 14 THEN 7 ELSE 8 END AS delay_order,
+               CASE WHEN days_vs_promise <= -15 THEN '15+ early' WHEN days_vs_promise <= -8 THEN '8-14 early'
+                    WHEN days_vs_promise <= -1 THEN '1-7 early' WHEN days_vs_promise = 0 THEN 'On the day'
+                    WHEN days_vs_promise <= 3 THEN '1-3 late' WHEN days_vs_promise <= 7 THEN '4-7 late'
+                    WHEN days_vs_promise <= 14 THEN '8-14 late' ELSE '15+ late' END AS delay_band,
                review_score, product_value, freight_value, payment_type,
                round(customer_lat, 3) AS customer_lat, round(customer_lng, 3) AS customer_lng,
                round(seller_lat, 3) AS seller_lat, round(seller_lng, 3) AS seller_lng

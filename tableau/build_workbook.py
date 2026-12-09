@@ -1,0 +1,325 @@
+"""Write tableau/Delivery_Performance.twb from data/exports/tableau_orders.csv.
+
+The workbook is a starting point for Tableau Public: open it, check the layout, then File > Save to Tableau Public.
+Run:  python tableau/build_workbook.py [path-to-data/exports]
+"""
+import sys
+from pathlib import Path
+from xml.sax.saxutils import escape, quoteattr
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data" / "exports"   # pass your local folder if different
+OUT = ROOT / "tableau" / "Delivery_Performance.twb"
+DS = "federated.0ecomdelivery01"
+CONN = "textscan.0ecomorders01"
+
+NAVY, AMBER, MUTED, INK, GRID = "#1B2A41", "#E8A33D", "#6B7686", "#24303F", "#E6E9EE"
+
+COLUMNS = [  # name, tableau datatype, role, type
+    ("order_id", "string", "dimension", "nominal"), ("purchase_date", "date", "dimension", "ordinal"),
+    ("purchase_month", "date", "dimension", "ordinal"), ("customer_state", "string", "dimension", "nominal"),
+    ("seller_state", "string", "dimension", "nominal"), ("seller", "string", "dimension", "nominal"),
+    ("category", "string", "dimension", "nominal"), ("distance_km", "real", "measure", "quantitative"),
+    ("distance_band", "string", "dimension", "nominal"), ("delivery_days", "integer", "measure", "quantitative"),
+    ("promised_days", "integer", "measure", "quantitative"), ("days_vs_promise", "integer", "measure", "quantitative"),
+    ("is_late", "integer", "measure", "quantitative"), ("late_cause", "string", "dimension", "nominal"),
+    ("seller_shipped_late", "integer", "measure", "quantitative"), ("days_to_carrier", "real", "measure", "quantitative"),
+    ("distance_order", "integer", "dimension", "ordinal"), ("delay_order", "integer", "dimension", "ordinal"),
+    ("delay_band", "string", "dimension", "nominal"), ("review_score", "real", "measure", "quantitative"),
+    ("product_value", "real", "measure", "quantitative"), ("freight_value", "real", "measure", "quantitative"),
+    ("payment_type", "string", "dimension", "nominal"), ("customer_lat", "real", "measure", "quantitative"),
+    ("customer_lng", "real", "measure", "quantitative"), ("seller_lat", "real", "measure", "quantitative"),
+    ("seller_lng", "real", "measure", "quantitative"), ("customer_region", "string", "dimension", "nominal"),
+]
+CAPTIONS = {"customer_state": "Customer state", "customer_region": "Region", "distance_band": "Distance",
+            "delay_band": "Days against promise", "category": "Category", "late_cause": "Late cause",
+            "seller": "Seller", "purchase_date": "Purchase date"}
+
+CALCS = {  # internal name: (caption, formula, format)
+    "Calc_Orders": ("Orders", "COUNT([order_id])", "n#,##0"),
+    "Calc_LateRate": ("Late rate", "SUM([is_late]) / COUNT([order_id])", "p0.0%"),
+    "Calc_ReviewLate": ("Review when late", "AVG(IF [is_late] = 1 THEN [review_score] END)", "n0.0"),
+    "Calc_ReviewOnTime": ("Review when on time", "AVG(IF [is_late] = 0 THEN [review_score] END)", "n0.0"),
+    "Calc_AvgReview": ("Average review", "AVG([review_score])", "n0.00"),
+    "Calc_FreightShare": ("Freight share", "SUM([freight_value]) / SUM([product_value])", "p0.0%"),
+    "Calc_ShippedLate": ("Shipped after limit", "SUM([seller_shipped_late]) / COUNT([order_id])", "p0%"),
+    "Calc_SellerOrders": ("Seller orders", "{ FIXED [seller] : COUNT([order_id]) }", "n#,##0"),
+}
+
+
+def col(field):            # fully qualified column reference
+    return f"[{DS}].[{field}]"
+
+
+def ci_agg(calc):          # aggregate calculation used as a measure
+    return f"usr:{calc}:qk"
+
+
+def ci_dim(field, kind="nk"):
+    return f"none:{field}:{kind}"
+
+
+def column_defs():
+    out = []
+    for name, dt, role, typ in COLUMNS:
+        cap = f" caption={quoteattr(CAPTIONS[name])}" if name in CAPTIONS else ""
+        sem = {"customer_lat": " semantic-role='[Geographical].[Latitude]'", "customer_lng": " semantic-role='[Geographical].[Longitude]'"}.get(name, "")
+        out.append(f"<column{cap} datatype='{dt}' name='[{name}]' role='{role}' type='{typ}'{sem} />")
+    for name, (cap, formula, fmt) in CALCS.items():
+        role, typ, dt = ("measure", "quantitative", "real")
+        if name == "Calc_SellerOrders":
+            dt = "integer"
+        out.append(f"<column caption={quoteattr(cap)} datatype='{dt}' default-format={quoteattr(fmt)} name='[{name}]' role='{role}' type='{typ}'>"
+                   f"<calculation class='tableau' formula={quoteattr(formula)} /></column>")
+    return "\n        ".join(out)
+
+
+def datasource():
+    rel_cols = "\n              ".join(
+        f"<column datatype='{dt}' name='{n}' ordinal='{i}' />" for i, (n, dt, _, _) in enumerate(COLUMNS))
+    directory = DATA_DIR.as_posix()
+    return f"""
+    <datasource caption='Delivered orders' inline='true' name='{DS}' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='tableau_orders' name='{CONN}'>
+            <connection class='textscan' directory={quoteattr(directory)} filename='tableau_orders.csv' password='' server='' />
+          </named-connection>
+        </named-connections>
+        <relation connection='{CONN}' name='tableau_orders.csv' table='[tableau_orders#csv]' type='table'>
+          <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+              {rel_cols}
+          </columns>
+        </relation>
+      </connection>
+      <aliases enabled='yes' />
+        {column_defs()}
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+    </datasource>"""
+
+
+def deps(fields, calcs, extra_instances=""):
+    lines = []
+    for name, dt, role, typ in COLUMNS:
+        if name in fields:
+            cap = f" caption={quoteattr(CAPTIONS[name])}" if name in CAPTIONS else ""
+            sem = {"customer_lat": " semantic-role='[Geographical].[Latitude]'", "customer_lng": " semantic-role='[Geographical].[Longitude]'"}.get(name, "")
+            lines.append(f"<column{cap} datatype='{dt}' name='[{name}]' role='{role}' type='{typ}'{sem} />")
+    for c in calcs:
+        cap, formula, fmt = CALCS[c]
+        dt = "integer" if c == "Calc_SellerOrders" else "real"
+        lines.append(f"<column caption={quoteattr(cap)} datatype='{dt}' default-format={quoteattr(fmt)} name='[{c}]' role='measure' type='quantitative'>"
+                     f"<calculation class='tableau' formula={quoteattr(formula)} /></column>")
+    for f in fields:
+        typ = dict((n, t) for n, _, _, t in COLUMNS)[f]
+        kind = {"nominal": "nk", "ordinal": "ok", "quantitative": "qk"}[typ]
+        lines.append(f"<column-instance column='[{f}]' derivation='None' name='[{ci_dim(f, kind)}]' pivot='key' type='{typ}' />")
+    for c in calcs:
+        lines.append(f"<column-instance column='[{c}]' derivation='User' name='[{ci_agg(c)}]' pivot='key' type='quantitative' />")
+    return f"<datasource-dependencies datasource='{DS}'>\n            " + "\n            ".join(lines) + extra_instances + "\n          </datasource-dependencies>"
+
+
+def worksheet(name, title, fields, calcs, rows, cols, mark, encodings="", extra_view="", style="", extra_instances=""):
+    t = f"<layout-options><title><formatted-text><run bold='true' fontcolor='{INK}' fontsize='12'>{escape(title)}</run></formatted-text></title></layout-options>" if title else ""
+    return f"""
+    <worksheet name={quoteattr(name)}>
+      {t}
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Delivered orders' name='{DS}' />
+          </datasources>
+          {deps(fields, calcs, extra_instances)}
+          {extra_view}
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='worksheet'>
+            <format attr='font-family' value='Tableau Book' />
+          </style-rule>
+          <style-rule element='axis'>
+            <format attr='color' value='{MUTED}' />
+          </style-rule>
+          <style-rule element='gridline'>
+            <format attr='line-visibility' value='off' />
+          </style-rule>
+          {style}
+        </style>
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view><breakdown value='auto' /></view>
+            <mark class='{mark}' />
+            <encodings>{encodings}</encodings>
+            <style>
+              <style-rule element='mark'>
+                <format attr='mark-color' value='{NAVY}' />
+                <format attr='mark-labels-show' value='{"true" if mark in ("Bar", "Text") else "false"}' />
+              </style-rule>
+            </style>
+          </pane>
+        </panes>
+        <rows>{rows}</rows>
+        <cols>{cols}</cols>
+      </table>
+      <simple-id uuid='{{{uuid_for(name)}}}' />
+    </worksheet>"""
+
+
+def manual_sort(field, values):
+    buckets = "".join(f"<bucket>&quot;{escape(v)}&quot;</bucket>" for v in values)
+    return f"<manual-sort column='{col(ci_dim(field))}' direction='ASC'><dictionary>{buckets}</dictionary></manual-sort>"
+
+
+DIST = ["0-100 km", "100-500 km", "500-1,000 km", "1,000-2,000 km", "2,000+ km"]
+DELAY = ["15+ early", "8-14 early", "1-7 early", "On the day", "1-3 late", "4-7 late", "8-14 late", "15+ late"]
+
+
+def uuid_for(name):
+    import uuid
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "ecom-tableau/" + name)).upper()
+
+
+def kpi(name, calc):
+    enc = f"<text column='{col(ci_agg(calc))}' />"
+    style = (f"<style-rule element='cell'><format attr='text-align' value='center' />"
+             f"<format attr='font-size' value='22' /><format attr='color' value='{NAVY}' /></style-rule>")
+    return worksheet(name, None, [], [calc], "", "", "Text", enc, style=style)
+
+
+SHEETS = []
+SHEETS.append(kpi("KPI Orders", "Calc_Orders"))
+SHEETS.append(kpi("KPI Late rate", "Calc_LateRate"))
+SHEETS.append(kpi("KPI Review when late", "Calc_ReviewLate"))
+SHEETS.append(kpi("KPI Freight share", "Calc_FreightShare"))
+
+SHEETS.append(worksheet(
+    "Late by distance", "Late rate rises with distance", ["distance_band"], ["Calc_LateRate"],
+    col(ci_agg("Calc_LateRate")), col(ci_dim("distance_band")), "Bar",
+    extra_view=manual_sort("distance_band", DIST)))
+
+SHEETS.append(worksheet(
+    "Reviews by delay", "Reviews collapse after the promised date", ["delay_band"], ["Calc_AvgReview"],
+    col(ci_agg("Calc_AvgReview")), col(ci_dim("delay_band")), "Bar",
+    extra_view=manual_sort("delay_band", DELAY)))
+
+GEO = ("\n            <column datatype='real' name='[customer_lat]' role='measure' semantic-role='[Geographical].[Latitude]' type='quantitative' />"
+       "\n            <column datatype='real' name='[customer_lng]' role='measure' semantic-role='[Geographical].[Longitude]' type='quantitative' />"
+       "\n            <column-instance column='[customer_lat]' derivation='Avg' name='[avg:customer_lat:qk]' pivot='key' type='quantitative' />"
+       "\n            <column-instance column='[customer_lng]' derivation='Avg' name='[avg:customer_lng:qk]' pivot='key' type='quantitative' />")
+SHEETS.append(worksheet(
+    "State map", "Late rate by customer state (bubble size = orders)", ["customer_state"],
+    ["Calc_LateRate", "Calc_Orders"],
+    col("avg:customer_lat:qk"), col("avg:customer_lng:qk"), "Circle",
+    encodings=(f"<lod column='{col(ci_dim('customer_state'))}' />"
+               f"<color column='{col(ci_agg('Calc_LateRate'))}' />"
+               f"<size column='{col(ci_agg('Calc_Orders'))}' />"),
+    extra_instances=GEO))
+
+SHEETS.append(worksheet(
+    "Monthly late rate", "Late rate by purchase month", ["purchase_month"], ["Calc_LateRate"],
+    col(ci_agg("Calc_LateRate")), col(ci_dim("purchase_month", "ok")), "Line"))
+
+SHEETS.append(worksheet(
+    "Sellers", "Sellers with 30+ orders: shipping late vs arriving late", ["seller"],
+    ["Calc_ShippedLate", "Calc_LateRate", "Calc_Orders", "Calc_SellerOrders"],
+    col(ci_agg("Calc_LateRate")), col(ci_agg("Calc_ShippedLate")), "Circle",
+    encodings=(f"<lod column='{col(ci_dim('seller'))}' />"
+               f"<size column='{col(ci_agg('Calc_Orders'))}' />"),
+    extra_view=(f"<filter class='quantitative' column='{col('sum:Calc_SellerOrders:qk')}' included-values='in-range'>"
+                f"<min>30</min></filter>"),
+    extra_instances=f"\n            <column-instance column='[Calc_SellerOrders]' derivation='Sum' name='[sum:Calc_SellerOrders:qk]' pivot='key' type='quantitative' />"))
+
+
+def zone(zid, name, x, y, w, h):
+    return (f"<zone h='{h}' id='{zid}' name={quoteattr(name)} show-title='{'false' if name.startswith('KPI') else 'true'}' w='{w}' x='{x}' y='{y}'>"
+            f"<zone-style><format attr='border-color' value='{GRID}' /><format attr='border-style' value='solid' />"
+            f"<format attr='border-width' value='1' /><format attr='margin' value='6' /></zone-style></zone>")
+
+
+def text_zone(zid, x, y, w, h, runs):
+    rr = "".join(f"<run bold='{b}' fontcolor='{c}' fontsize='{s}'>{escape(t)}</run>" for t, b, c, s in runs)
+    return f"<zone h='{h}' id='{zid}' type-v2='text' w='{w}' x='{x}' y='{y}'><formatted-text>{rr}</formatted-text></zone>"
+
+
+def dashboard():
+    z, i = [], 10
+    z.append(text_zone(i, 0, 0, 100000, 8000, [
+        ("OLIST MARKETPLACE · BRAZIL · JAN 2017 – AUG 2018\n", "true", MUTED, "9"),
+        ("Late deliveries cost reviews, and distance drives them", "true", INK, "18")]))
+    kpis = [("KPI Orders", "Orders"), ("KPI Late rate", "Late deliveries"), ("KPI Review when late", "Review when late (★)"), ("KPI Freight share", "Freight on top of product value")]
+    for n, (sheet, label) in enumerate(kpis):
+        i += 1
+        z.append(text_zone(i, n * 25000, 8000, 25000, 2500, [(label.upper(), "true", MUTED, "8")]))
+        i += 1
+        z.append(zone(i, sheet, n * 25000, 10500, 25000, 7500))
+    i += 1; z.append(zone(i, "State map", 0, 18000, 40000, 42000))
+    i += 1; z.append(zone(i, "Late by distance", 40000, 18000, 30000, 42000))
+    i += 1; z.append(zone(i, "Reviews by delay", 70000, 18000, 30000, 42000))
+    i += 1; z.append(zone(i, "Monthly late rate", 0, 60000, 50000, 40000))
+    i += 1; z.append(zone(i, "Sellers", 50000, 60000, 50000, 40000))
+    sheets = "".join(f"<datasource caption='Delivered orders' name='{DS}' />" for _ in [0])
+    return f"""
+  <dashboards>
+    <dashboard enable-sort-zone-taborder='true' name='Delivery Performance'>
+      <style>
+        <style-rule element='table'><format attr='background-color' value='#FFFFFF' /></style-rule>
+      </style>
+      <size maxheight='1000' maxwidth='1200' minheight='1000' minwidth='1200' sizing-mode='fixed' />
+      <datasources>{sheets}</datasources>
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          {''.join(z)}
+        </zone>
+      </zones>
+      <simple-id uuid='{{{uuid_for("dashboard")}}}' />
+    </dashboard>
+  </dashboards>"""
+
+
+def actions():
+    sources = ["State map", "Late by distance", "Reviews by delay", "Sellers"]
+    out = []
+    for n, s in enumerate(sources, 1):
+        out.append(f"""
+    <action caption='Filter from {escape(s)}' name='[Action{n}_{uuid_for("action" + s).replace("-", "")}]'>
+      <activation auto-clear='true' type='on-select' />
+      <source dashboard='Delivery Performance' type='sheet' worksheet={quoteattr(s)} />
+      <command command='tsc:tsl-filter'>
+        <param name='special-fields' value='all' />
+        <param name='target' value='Delivery Performance' />
+      </command>
+    </action>""")
+    return "<actions>" + "".join(out) + "\n  </actions>"
+
+
+def windows():
+    names = [s.split("<worksheet name=")[1].split(">")[0].strip("'\"") for s in SHEETS]
+    w = [f"<window class='worksheet' name={quoteattr(n)}><simple-id uuid='{{{uuid_for('w' + n)}}}' /></window>" for n in names]
+    w.append(f"<window class='dashboard' maximized='true' name='Delivery Performance'><simple-id uuid='{{{uuid_for('wdash')}}}' /></window>")
+    return "<windows source-height='30'>" + "".join(w) + "</windows>"
+
+
+def build():
+    doc = f"""<?xml version='1.0' encoding='utf-8' ?>
+<workbook source-build='2025.1.0 (20251.25.0520.1641)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <preference name='ui.shelf.height' value='26' />
+  </preferences>
+  <datasources>{datasource()}
+  </datasources>
+  {actions()}
+  <worksheets>{''.join(SHEETS)}
+  </worksheets>
+  {dashboard()}
+  {windows()}
+</workbook>
+"""
+    OUT.write_text(doc, encoding="utf-8")
+    import xml.dom.minidom
+    xml.dom.minidom.parseString(OUT.read_bytes())  # fails loudly if the XML is malformed
+    print("written", OUT)
+
+
+if __name__ == "__main__":
+    build()
