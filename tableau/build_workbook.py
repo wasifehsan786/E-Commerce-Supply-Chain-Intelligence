@@ -14,8 +14,8 @@ OUT = ROOT / "tableau" / "Delivery_Performance.twb"
 DS = "federated.0ecomdelivery01"
 CONN = "textscan.0ecomorders01"
 
-BG, CARD, TEXT, MUTED, GRID = "#0D1218", "#161D26", "#E7ECF1", "#98A4B3", "#26303D"
-ACCENT, ALERT, NEUTRAL, MID = "#4FB3D9", "#F2A541", "#5B6878", "#8A97AB"
+BG, CARD, TEXT, MUTED, GRID = "#0d1218", "#161d26", "#e7ecf1", "#98a4b3", "#26303d"
+ACCENT, ALERT, NEUTRAL, MID = "#4fb3d9", "#f2a541", "#5b6878", "#8a97ab"
 
 COLUMNS = [  # name, tableau datatype, role, type
     ("order_id", "string", "dimension", "nominal"), ("purchase_date", "date", "dimension", "ordinal"),
@@ -178,7 +178,7 @@ def runs(parts):
 
 
 def worksheet(name, title, fields, calcs, rows, cols, mark, encodings="", extra_view="", style="", extra_instances="",
-              flags=(), tooltip=None, label=None):
+              flags=(), tooltip=None, label=None, mark_size=None):
     t = (f"<layout-options><title><formatted-text>{runs([(title, TEXT, 12, True)])}</formatted-text></title></layout-options>"
          if title else "")
     tip = f"<customized-tooltip><formatted-text>{runs(tooltip)}</formatted-text></customized-tooltip>" if tooltip else ""
@@ -230,7 +230,7 @@ def worksheet(name, title, fields, calcs, rows, cols, mark, encodings="", extra_
             {tip}{lab}
             <style>
               <style-rule element='mark'>
-                <format attr='mark-color' value='{ACCENT}' />
+                <format attr='mark-color' value='{ACCENT}' />{f"<format attr='size' value='{mark_size}' />" if mark_size else ""}
                 <format attr='mark-labels-show' value='{"true" if mark in ("Bar", "Text") else "false"}' />
               </style-rule>
             </style>
@@ -256,30 +256,35 @@ def uuid_for(name):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, "ecom-tableau/" + name)).upper()
 
 
-def kpi(name, main, compare_calcs, sub_parts, unit=""):
+def kpi(name, label, main, compare_calcs, sub_parts, unit=""):
     calcs = [main] + list(compare_calcs)
-    enc = "".join(f"<text column='{col(ci_agg(c))}' />" for c in calcs)
-    label = [("@" + ci_agg(main), TEXT, 28, False)] + ([(unit, TEXT, 20, False)] if unit else []) + [("\n",)] + sub_parts
-    style = "<style-rule element='cell'><format attr='text-align' value='center' /></style-rule>"
-    return worksheet(name, None, [], calcs, "", "", "Text", enc, style=style, label=label)
+    enc = "".join(f"<lod column='{col(ci_agg(c))}' />" for c in calcs)
+    title = ([(label.upper(), MUTED, 9, True), ("\n",), ("@" + ci_agg(main), TEXT, 26, False)]
+             + ([(unit, TEXT, 18, False)] if unit else []) + [("\n",)] + sub_parts)
+    ws = worksheet(name, None, [], calcs, "", "", "Text", enc)
+    head = f"<layout-options><title><formatted-text>{runs(title)}</formatted-text></title></layout-options>"
+    return ws.replace(f"<worksheet name={quoteattr(name)}>", f"<worksheet name={quoteattr(name)}>\n      {head}", 1)
 
 
 M = lambda c: "@" + ci_agg(c)
 SHEETS = []
-SHEETS.append(kpi("KPI Orders", "Calc_Orders", [], [("delivered · Jan 2017 – Aug 2018", MUTED, 9, False)]))
-SHEETS.append(kpi("KPI Late rate", "Calc_LateRate", ["Calc_WeekEarly"],
+SHEETS.append(kpi("KPI Orders", "Orders", "Calc_Orders", [], [("delivered · Jan 2017 – Aug 2018", MUTED, 9, False)]))
+SHEETS.append(kpi("KPI Late rate", "Late deliveries", "Calc_LateRate", ["Calc_WeekEarly"],
                   [("yet ", MUTED, 9, False), (M("Calc_WeekEarly"), ACCENT, 9, True), (" arrive a week early", MUTED, 9, False)]))
-SHEETS.append(kpi("KPI Review when late", "Calc_ReviewLate", ["Calc_ReviewOnTime"],
+SHEETS.append(kpi("KPI Review when late", "Review when late", "Calc_ReviewLate", ["Calc_ReviewOnTime"],
                   [("vs ", MUTED, 9, False), (M("Calc_ReviewOnTime"), ACCENT, 9, True), (" ★ when on time", MUTED, 9, False)], unit=" ★"))
-SHEETS.append(kpi("KPI Freight share", "Calc_FreightShare", [], [("added on top of product value", MUTED, 9, False)]))
+SHEETS.append(kpi("KPI Freight share", "Freight", "Calc_FreightShare", [], [("added on top of product value", MUTED, 9, False)]))
 
 TIP_LATE = [("@" + ci_dim("distance_band"), TEXT, 10, True), ("\n",), (M("Calc_LateRate"), ALERT, 10, True),
             (" of orders late · ", MUTED, 10, False), (M("Calc_Orders"), TEXT, 10, False), (" orders", MUTED, 10, False)]
 SHEETS.append(worksheet(
-    "Late by distance", "Late rate nearly triples beyond 1,000 km", ["distance_band", "distance_order"], ["Calc_LateRate", "Calc_Orders"],
+    "Late by distance", "Late rate nearly triples beyond 1,000 km", ["distance_band"], ["Calc_LateRate", "Calc_Orders"],
     col(ci_dim("distance_band")), col(ci_agg("Calc_LateRate")), "Bar",
     encodings=f"<color column='{col(flag_ref('Flag_Route'))}' /><tooltip column='{col(ci_agg('Calc_Orders'))}' />",
-    extra_view=(f"<filter class='quantitative' column='{col(ci_dim('distance_order', 'ok'))}' included-values='in-range'><min>1</min><max>5</max></filter>"
+    extra_view=(f"<filter class='categorical' column='{col(ci_dim('distance_band'))}'>"
+                f"<groupfilter function='except' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate'>"
+                f"<groupfilter function='level-members' level='[{ci_dim('distance_band')}]' />"
+                f"<groupfilter function='member' level='[{ci_dim('distance_band')}]' member='%null%' /></groupfilter></filter>"
                 + manual_sort("distance_band", DIST)),
     flags=("Flag_Route",), tooltip=TIP_LATE))
 
@@ -306,7 +311,7 @@ map_sheet = worksheet(
                f"<color column='{col(flag_ref('Flag_State'))}' />"
                f"<size column='{col(ci_agg('Calc_Orders'))}' />"
                f"<tooltip column='{col(ci_agg('Calc_LateRate'))}' />"),
-    extra_instances=GEO, flags=("Flag_State",),
+    extra_instances=GEO, flags=("Flag_State",), mark_size=3,
     tooltip=[("@" + ci_dim("customer_state"), TEXT, 11, True), ("\n",), (M("Calc_LateRate"), ALERT, 10, True),
              (" late · ", MUTED, 10, False), (M("Calc_Orders"), TEXT, 10, False), (" orders", MUTED, 10, False)])
 SHEETS.append(map_sheet.replace("</formatted-text></customized-tooltip>", VIZ_IN_TOOLTIP + "</formatted-text></customized-tooltip>"))
@@ -340,7 +345,7 @@ PLAIN = "<zone-style><format attr='border-style' value='none' /><format attr='ma
 
 
 def zone(zid, name, x, y, w, h):
-    return (f"<zone h='{h}' id='{zid}' name={quoteattr(name)} show-title='{'false' if name.startswith('KPI') else 'true'}' "
+    return (f"<zone h='{h}' id='{zid}' name={quoteattr(name)} show-title='true' "
             f"w='{w}' x='{x}' y='{y}'>{CARD_STYLE}</zone>")
 
 
@@ -351,7 +356,7 @@ def text_zone(zid, x, y, w, h, parts, card=False):
 
 def dashboard():
     z, i = [], 10
-    z.append(text_zone(i, 0, 0, 100000, 7000, [
+    z.append(text_zone(i, 0, 0, 100000, 8000, [
         ("OLIST MARKETPLACE · BRAZIL · 96,203 DELIVERED ORDERS · JAN 2017 – AUG 2018", MUTED, 9, True), ("\n",),
         ("Where are late deliveries costing us customers' trust?", TEXT, 20, True), ("\n",),
         ("Mostly on long routes and in transit, and the review request arrives before the parcel does.", MUTED, 11, False)]))
@@ -359,9 +364,7 @@ def dashboard():
             ("KPI Review when late", "Review when late"), ("KPI Freight share", "Freight")]
     for n, (sheet, label) in enumerate(kpis):
         i += 1
-        z.append(text_zone(i, n * 25000, 7000, 25000, 2000, [(label.upper(), MUTED, 8, True)]))
-        i += 1
-        z.append(zone(i, sheet, n * 25000, 9000, 25000, 7000))
+        z.append(zone(i, sheet, n * 25000, 8000, 25000, 8000))
     rows = [(16000, 30000, [("State map", 42000), ("Late by distance", 58000)]),
             (46000, 25000, [("Reviews by delay", 50000), ("Monthly late rate", 50000)]),
             (71000, 25000, [("Sellers", 60000)])]
