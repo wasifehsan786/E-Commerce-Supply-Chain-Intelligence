@@ -36,3 +36,6 @@ report/*.html
 # Tableau: the packaged .twbx is the published file
 tableau/*.twb
 hyperd*.log
+# Tableau autosave / recovery files
+*.twbr
+~*
