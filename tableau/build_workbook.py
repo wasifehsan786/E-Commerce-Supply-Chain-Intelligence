@@ -66,6 +66,7 @@ PARAMS = {  # name: (caption, values)
     "pCategory": ("Category", ["All"] + _categories()),
 }
 DEFAULT_SELLER = "ad781527"
+METRICS = ["Late rate", "Review", "Days"]   # heatmap switch
 
 C17 = "(YEAR([purchase_date]) = 2017 AND MONTH([purchase_date]) <= 8)"
 C18 = "(YEAR([purchase_date]) = 2018 AND MONTH([purchase_date]) <= 8)"
@@ -81,7 +82,6 @@ FIELD_OF = {"pRegion": "customer_region", "pDistance": "distance_band", "pDelay"
 CALCS = {
     "Calc_Orders": ("Orders", "COUNT([order_id])", "n#,##0"),
     "Calc_LateRate": ("Late rate", "SUM([is_late]) / COUNT([order_id])", "p0.0%"),
-    "Calc_LateHeat": ("Late rate (50+ orders)", "IF COUNT([order_id]) >= 50 THEN SUM([is_late]) / COUNT([order_id]) END", "p0.0%"),
     "Calc_ReviewLate": ("Review when late", "AVG(IF [is_late] = 1 THEN [review_score] END)", "n0.0"),
     "Calc_ReviewOnTime": ("Review when on time", "AVG(IF [is_late] = 0 THEN [review_score] END)", "n0.0"),
     "Calc_AvgReview": ("Average review", "AVG([review_score])", "n0.0"),
@@ -94,6 +94,16 @@ CALCS = {
     "Calc_dReview": ("Review change", f"AVG(IF {C18} AND [is_late] = 1 THEN [review_score] END) - AVG(IF {C17} AND [is_late] = 1 THEN [review_score] END)", ""),
     "Calc_dTransit": ("Transit share change", f"100 * (SUM(IIF({C18} AND [is_late] = 1 AND [seller_shipped_late] = 0, 1, 0)) / SUM(IIF({C18}, [is_late], 0)) - SUM(IIF({C17} AND [is_late] = 1 AND [seller_shipped_late] = 0, 1, 0)) / SUM(IIF({C17}, [is_late], 0)))", ""),
     "Calc_dDays": ("Median days change", f"MEDIAN(IF {C18} THEN [delivery_days] END) - MEDIAN(IF {C17} THEN [delivery_days] END)", ""),
+    # heatmap metric switch
+    "Calc_HeatColour": ("Heatmap colour", "IF COUNT([order_id]) >= 50 THEN CASE [Parameters].[pMetric] "
+                        "WHEN 'Late rate' THEN SUM([is_late]) / COUNT([order_id]) WHEN 'Review' THEN 5 - AVG([review_score]) "
+                        "WHEN 'Days' THEN MEDIAN([delivery_days]) END END", "n0.00"),
+    "Calc_HeatText": ("Heatmap value", "IF COUNT([order_id]) >= 50 THEN CASE [Parameters].[pMetric] "
+                      "WHEN 'Late rate' THEN STR(ROUND(100 * SUM([is_late]) / COUNT([order_id]), 1)) + '%' "
+                      "WHEN 'Review' THEN STR(ROUND(AVG([review_score]), 1)) + ' ★' "
+                      "WHEN 'Days' THEN STR(MEDIAN([delivery_days])) + ' d' END END", ""),
+    "Calc_MetricPos": ("Switch position", "MIN(CASE [Calc_MetricOpt] WHEN 'Late rate' THEN 1 WHEN 'Review' THEN 2 WHEN 'Days' THEN 3 END)", "n0"),
+    "Calc_MetricSel": ("Switch chosen", "MAX(IIF([Calc_MetricOpt] = [Parameters].[pMetric], 1, 0))", "n0"),
     # monthly comparison
     "Calc_Late18": ("2018", "SUM(IIF(YEAR([purchase_date]) = 2018, [is_late], 0)) / SUM(IIF(YEAR([purchase_date]) = 2018, 1, 0))", "p0.0%"),
     "Calc_Late17": ("2017", "SUM(IIF(YEAR([purchase_date]) = 2017, [is_late], 0)) / SUM(IIF(YEAR([purchase_date]) = 2017, 1, 0))", "p0.0%"),
@@ -109,6 +119,7 @@ CALCS = {
 UNITS = {"Calc_dLate": " pts", "Calc_dReview": " ★", "Calc_dTransit": " pts", "Calc_dDays": " d"}
 for _n in UNITS:
     CALCS[_n] = CALCS[_n][:2] + ("*▲ 0.0;▼ 0.0;0.0" if _n != "Calc_dDays" else "*▲ 0;▼ 0;0",)
+STRING_CALCS = {"Calc_HeatText"}   # aggregate calculations that return text
 # split each change into "worse" and "better" so they can be coloured differently
 WORSE_IF_UP = {"Calc_dLate": True, "Calc_dReview": False, "Calc_dTransit": True, "Calc_dDays": True}
 for _n, _up in WORSE_IF_UP.items():
@@ -122,6 +133,8 @@ DIMS = {  # row-level calculated dimensions: name: (caption, formula, datatype)
     "Calc_Watch": ("Watch list", "{ FIXED [seller] : COUNT([order_id]) } >= 30 AND { FIXED [seller] : SUM([is_late]) / COUNT([order_id]) } >= 0.136", "boolean"),
     "Calc_IsSeller": ("Is selected seller", f"[seller] = {P('pSeller')}", "boolean"),
     "Calc_All": ("All", "'All'", "string"),
+    "Calc_MetricOpt": ("Metric option", "CASE [distance_order] WHEN 1 THEN 'Late rate' WHEN 2 THEN 'Review' WHEN 3 THEN 'Days' END", "string"),
+    "Calc_MetricOn": ("Metric chosen", "IIF([Calc_MetricOpt] = [Parameters].[pMetric], 'on', 'off')", "string"),
     "Calc_ResetOn": ("Reset (filters on)", "IF {ANY} THEN '↺  Reset' END", "string"),
     "Calc_ResetOff": ("Reset (nothing to clear)", "IF NOT ({ANY}) THEN '↺  Reset' END", "string"),
 }
@@ -145,9 +158,18 @@ def dim(field, kind="nk"):
     return f"none:{field}:{kind}"
 
 
+
+
+def agg_of(calc):
+    return f"usr:{calc}:nk" if calc in STRING_CALCS else f"usr:{calc}:qk"
+
+
 def calc_column(name):
     cap, formula, fmt = CALCS[name]
     f = f" default-format={quoteattr(fmt)}" if fmt else ""
+    if name in STRING_CALCS:
+        return (f"<column caption={quoteattr(cap)} datatype='string' name='[{name}]' role='measure' type='nominal'>"
+                f"<calculation class='tableau' formula={quoteattr(formula)} /></column>")
     return (f"<column caption={quoteattr(cap)} datatype='real'{f} name='[{name}]' role='measure' type='quantitative'>"
             f"<calculation class='tableau' formula={quoteattr(formula)} /></column>")
 
@@ -168,6 +190,11 @@ def base_column(name):
 
 
 def param_column(name):
+    if name == "pMetric":
+        members = "".join(f"<member value={quoteattr(chr(34) + v + chr(34))} />" for v in METRICS)
+        return (f"<column caption='Heatmap metric' datatype='string' name='[pMetric]' param-domain-type='list' role='measure' "
+                f"type='nominal' value='&quot;Late rate&quot;'><calculation class='tableau' formula='&quot;Late rate&quot;' />"
+                f"<members>{members}</members></column>")
     if name == "pSeller":
         return (f"<column caption='Seller' datatype='string' name='[pSeller]' param-domain-type='any' role='measure' "
                 f"type='nominal' value='&quot;{DEFAULT_SELLER}&quot;'><calculation class='tableau' formula='&quot;{DEFAULT_SELLER}&quot;' /></column>")
@@ -178,7 +205,7 @@ def param_column(name):
             f"<members>{members}</members></column>")
 
 
-ALL_PARAMS = list(PARAMS) + ["pSeller"]
+ALL_PARAMS = list(PARAMS) + ["pSeller", "pMetric"]
 
 
 def parameters_datasource():
@@ -241,7 +268,8 @@ def deps(fields=(), calcs=(), dims=(), extra=""):
         kind = {"nominal": "nk", "ordinal": "ok", "quantitative": "qk"}[typ]
         lines.append(f"<column-instance column='[{f}]' derivation='None' name='[{dim(f, kind)}]' pivot='key' type='{typ}' />")
     for c in calcs:
-        lines.append(f"<column-instance column='[{c}]' derivation='User' name='[{agg(c)}]' pivot='key' type='quantitative' />")
+        typ = "nominal" if c in STRING_CALCS else "quantitative"
+        lines.append(f"<column-instance column='[{c}]' derivation='User' name='[{agg_of(c)}]' pivot='key' type='{typ}' />")
     for d in dims:
         lines.append(f"<column-instance column='[{d}]' derivation='None' name='[{dim(d)}]' pivot='key' type='nominal' />")
     out = (f"<datasource-dependencies datasource='{DS}'>\n            " + "\n            ".join(lines) + extra
@@ -261,7 +289,12 @@ def runs(parts, align=None):
             out.append(f"<run{a}>Æ&#10;</run>")
             continue
         text, colour, size, font = p
-        body = f"&lt;{col(text[1:])}&gt;" if text.startswith("@") else escape(text)
+        if text.startswith("@"):
+            body = f"&lt;{col(text[1:])}&gt;"
+        elif text.startswith("#"):
+            body = f"&lt;[Parameters].[{text[1:]}]&gt;"
+        else:
+            body = escape(text)
         out.append(f"<run{a} fontcolor='{colour}' fontname='{font}' fontsize='{size}'>{body}</run>")
     return "".join(out)
 
@@ -436,19 +469,20 @@ SHEETS = [
 HEAT_COLOURS = ["#1c2a37", "#2b3640", "#44443f", "#62523d", "#82613a", "#a36f36", "#c37e33", "#e08f35", "#f2a541"]
 SHEETS.append(worksheet(
     "Heatmap", col(dim("customer_region")), col(dim("distance_band")),
-    [pane("Square", f"<color column='{col(agg('Calc_LateHeat'))}' /><text column='{col(agg('Calc_LateHeat'))}' />"
+    [pane("Square", f"<color column='{col(agg('Calc_HeatColour'))}' /><text column='{col(agg_of('Calc_HeatText'))}' />"
                     f"<tooltip column='{col(agg('Calc_Orders'))}' />",
           tooltip=[("@" + dim("customer_region"), TIP_HEAD, 10, SEMI), (" · ", TIP_BODY, 10, BOOK),
-                   ("@" + dim("distance_band"), TIP_HEAD, 10, SEMI), ("\n",), ("@" + agg("Calc_LateHeat"), TIP_ACCENT, 10, SEMI),
-                   (" late · ", TIP_BODY, 10, BOOK), ("@" + agg("Calc_Orders"), TIP_HEAD, 10, BOOK), (" orders", TIP_BODY, 10, BOOK),
+                   ("@" + dim("distance_band"), TIP_HEAD, 10, SEMI), ("\n",), ("#pMetric", TIP_BODY, 10, BOOK), ("  ", TIP_BODY, 10, BOOK),
+                   ("@" + agg_of("Calc_HeatText"), TIP_ACCENT, 10, SEMI), (" · ", TIP_BODY, 10, BOOK),
+                   ("@" + agg("Calc_Orders"), TIP_HEAD, 10, BOOK), (" orders", TIP_BODY, 10, BOOK),
                    ("\n",), ("Click to filter the page", TIP_BODY, 8, BOOK)],
           style=mark_rule(("mark-labels-show", "true"), ("mark-labels-cull", "false"), ("has-stroke", "true"),
                           ("stroke-color", CARD)) + CENTER_CELL)],
-    fields=["customer_region", "distance_band"], calcs=["Calc_LateHeat", "Calc_Orders"], dims=["Calc_KeepHeat"],
+    fields=["customer_region", "distance_band"], calcs=["Calc_HeatColour", "Calc_HeatText", "Calc_Orders"], dims=["Calc_KeepHeat"],
     view=(keep_filter("Calc_KeepHeat") + drop_nulls("distance_band")
-          + f"<filter class='quantitative' column='{col(agg('Calc_LateHeat'))}' included-values='non-null' />"
+          + f"<filter class='quantitative' column='{col(agg('Calc_HeatColour'))}' included-values='non-null' />"
           + manual_sort("customer_region", REGIONS) + manual_sort("distance_band", DIST)),
-    mark_style=palette(agg("Calc_LateHeat"), HEAT_COLOURS),
+    mark_style=palette(agg("Calc_HeatColour"), HEAT_COLOURS),
     table_style=(f"<style-rule element='label'><format attr='color' value='{TEXT}' /><format attr='font-size' value='11' />"
                  f"<format attr='font-weight' value='bold' /></style-rule>"
                  f"<style-rule element='header'><format attr='width' field='{col(dim('customer_region'))}' value='96' /></style-rule>")))
@@ -466,6 +500,19 @@ SHEETS.append(worksheet(
     axis=hide_axis(agg("Calc_AvgReview"), "cols"),
     mark_style=palette(agg("Calc_LateBand"), [TEAL, AMBER], steps=2),
     table_style=f"<style-rule element='label'><format attr='color' value='{TEXT}' /><format attr='font-size' value='10' /></style-rule>"))
+
+
+SHEETS.append(worksheet(  # three-way switch for the heatmap; the chosen option is teal
+    "Metric switch", "", col(dim("Calc_MetricOpt")),
+    [pane("Text", f"<text column='{col(dim('Calc_MetricOpt'))}' /><lod column='{col(dim('Calc_MetricOn'))}' />"
+                  f"<color column='{col(agg('Calc_MetricSel'))}' />",
+          label=[("@" + dim("Calc_MetricOpt"), TEXT, 9, SEMI)],
+          tooltip=[("Show ", TIP_BODY, 9, BOOK), ("@" + dim("Calc_MetricOpt"), TIP_HEAD, 9, SEMI), (" on the heatmap", TIP_BODY, 9, BOOK)],
+          style=LABELS_ON + CENTER_CELL)],
+    calcs=["Calc_MetricSel"], dims=["Calc_MetricOpt", "Calc_MetricOn"],
+    view=drop_nulls("Calc_MetricOpt") + manual_sort("Calc_MetricOpt", METRICS),
+    mark_style=palette(agg("Calc_MetricSel"), [FAINT, TEAL], steps=2),
+    table_style=f"<style-rule element='label'><format attr='display' field='{col(dim('Calc_MetricOpt'))}' value='false' /></style-rule>"))
 
 
 def bar_vs_ticks(name, dim_field, bar, tick, bar_colour, *, dims=(), fields=(), view="", sort="", tooltip_head, keep=None,
@@ -743,12 +790,17 @@ def overview():
     legend_bars = [("■ ", TEAL, 10, BOOK), ("on time   ", MUTED, 9, BOOK), ("■ ", AMBER, 10, BOOK), ("late", MUTED, 9, BOOK)]
     legend_ticks = [("■ ", TEAL, 10, BOOK), ("2018   ", MUTED, 9, BOOK), ("▬ ", "#d9dee4", 10, BOOK), ("2017", MUTED, 9, BOOK)]
     for card, name, title, legend, ph in [
-        (OV_CARDS[4], "Heatmap", "Longer routes run later in every region", None, 300),
+        (OV_CARDS[4], "Heatmap", None, None, 300),
         (OV_CARDS[5], "Reviews", "A late order costs about two stars", legend_bars, 300),
         (OV_CARDS[6], "Trend", "2018 ran later than 2017", legend_ticks, 260),
     ]:
         x, y, w, h = card
-        card_title(L, card, [(title, TEXT, 12, SEMI)], legend)
+        if name == "Heatmap":
+            L.text(x + 18, y + 14, w - 36 - 250, 26, [("#pMetric", TEXT, 12, SEMI), (" by region and distance", TEXT, 12, SEMI)],
+                   phone_h=40)
+            L.sheet("Metric switch", x + w - 250, y + 10, 236, 30, phone_h=34)
+        else:
+            card_title(L, card, [(title, TEXT, 12, SEMI)], legend)
         if legend:
             L.phone.append(("text", L.text_ids[-1], 24, None))
         L.sheet(name, x + 10, y + 46, w - 20, h - 56, phone_h=ph)
@@ -881,6 +933,7 @@ def actions():
         param_action("Heatmap sets route length", OVERVIEW, "Heatmap", dim("distance_band"), "pDistance"),
         param_action("Reviews set delivery timing", OVERVIEW, "Reviews", dim("delay_band"), "pDelay"),
         param_action("Seller list sets seller", SELLERS, "Seller list", dim("seller"), "pSeller", clear="do-nothing"),
+        param_action("Switch heatmap metric", OVERVIEW, "Metric switch", dim("Calc_MetricOpt"), "pMetric", clear="do-nothing"),
     ]
     for p in ["pRegion", "pDistance", "pDelay", "pCategory"]:
         out.append(param_action(f"Reset {PARAMS[p][0].lower()}", OVERVIEW, "Reset", dim("Calc_All"), p))
