@@ -37,7 +37,7 @@ exposures:
     maturity: high
     description: "Interactive delivery-performance dashboard on Tableau Public."
     owner: {name: Wasif Ehsan, email: wasifehsan2864@gmail.com}
-    depends_on: [ref('delivery_orders'), ref('delivery_by_seller'), ref('delivery_by_state')]
+    depends_on: [ref('delivery_orders')]
   - name: quarto_report
     label: Delivery performance report
     type: analysis
